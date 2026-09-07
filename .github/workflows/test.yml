@@ -1,0 +1,33 @@
+# GitHub Actions CI — 每次 push/PR 自动跑 pytest（核心逻辑层）
+#
+# 策略说明：
+#   - 数据/模型权重不入库（见 .gitignore），凡依赖权重的测试已用
+#     pytest.skip("Model weights not available") 自动跳过。
+#   - torch 显式装 CPU 版（--index-url .../cpu），避免拉 800MB CUDA 包。
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: pytest-core
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install CPU torch (fast, ~200MB)
+        run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m pytest api/tests/ -q
