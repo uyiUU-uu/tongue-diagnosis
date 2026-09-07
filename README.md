@@ -1,5 +1,7 @@
 # 舌望家康 — AI 中医舌象智能诊断
 
+[![tests](https://github.com/uyiUU-uu/tongue-diagnosis/actions/workflows/test.yml/badge.svg)](https://github.com/uyiUU-uu/tongue-diagnosis/actions/workflows/test.yml)
+
 基于 U-Net 舌体分割 + EfficientNet-B0 多任务分类的舌象自动诊断系统。
 上传舌照图片，系统自动完成舌体分割、舌色/苔色/裂纹/齿痕四维分类，并给出中医辨证建议。
 
