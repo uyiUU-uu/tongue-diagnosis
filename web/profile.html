@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个人档案 — 舌望家康</title>
+<style>
+  :root {
+    --primary: #e74c3c; --primary-dark: #c0392b;
+    --bg: #f8f5f0; --card: #ffffff;
+    --text: #2c3e50; --text-light: #7f8c8d;
+    --border: #e8e4df; --success: #27ae60;
+    --shadow: 0 2px 12px rgba(0,0,0,0.06);
+    --radius: 14px; --radius-sm: 10px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.6;
+  }
+  .header {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color: #fff; padding: 28px 24px 24px; text-align: center;
+    box-shadow: 0 4px 20px rgba(231,76,60,0.2);
+  }
+  .header h1 { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+  .header .subtitle { font-size: 14px; opacity: 0.85; }
+  .nav-bar { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+  .nav-item {
+    display: inline-block; padding: 6px 18px; border-radius: 20px;
+    font-size: 14px; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;
+  }
+  .nav-item:hover { color: #fff; background: rgba(255,255,255,0.15); }
+  .nav-item.active { color: #fff; background: rgba(255,255,255,0.25); }
+  .member-selector { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .ms-label { font-size: 13px; color: rgba(255,255,255,0.7); }
+  .ms-select {
+    padding: 4px 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.15); color: #fff; font-size: 13px; cursor: pointer; outline: none;
+  }
+  .ms-select option { color: #333; }
+
+  .container { max-width: 640px; margin: 0 auto; padding: 24px 20px 48px; }
+  .card {
+    background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 28px 24px; margin-bottom: 20px;
+  }
+  .section-title {
+    font-size: 16px; font-weight: 600; margin-bottom: 20px;
+    padding-left: 12px; border-left: 3px solid var(--primary);
+  }
+  .form-group { margin-bottom: 20px; }
+  .form-label { display: block; font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+  .form-input, .form-textarea {
+    width: 100%; padding: 12px 14px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); font-size: 15px; color: var(--text);
+    background: #faf9f7; transition: border-color 0.2s; font-family: inherit;
+  }
+  .form-input:focus, .form-textarea:focus { outline: none; border-color: var(--primary); background: #fff; }
+  .form-textarea { resize: vertical; min-height: 80px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 540px) { .form-row { grid-template-columns: 1fr; } }
+  .gender-options { display: flex; gap: 12px; }
+  .gender-option {
+    flex: 1; padding: 10px; text-align: center; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); cursor: pointer; font-size: 14px; background: #faf9f7; transition: all 0.2s;
+  }
+  .gender-option.selected { border-color: var(--primary); background: rgba(231,76,60,0.05); color: var(--primary); font-weight: 600; }
+  .btn-save {
+    display: block; width: 100%; padding: 14px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-save:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(231,76,60,0.35); }
+  .btn-save:disabled { background: #ccc; cursor: not-allowed; }
+  .toast {
+    display: none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    padding: 12px 28px; background: var(--success); color: #fff; border-radius: 24px;
+    font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 999;
+  }
+  .toast.active { display: block; animation: fadeUp 0.3s; }
+  @keyframes fadeUp { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 8px; }
+  .stat-item { text-align: center; padding: 16px 8px; background: #faf9f7; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .stat-num { font-size: 24px; font-weight: 700; color: var(--primary); }
+  .stat-label { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+
+  /* Fingerprint */
+  .fp-id {
+    text-align: center; font-size: 12px; color: var(--text-light);
+    margin-bottom: 16px; font-family: monospace; letter-spacing: 1px;
+  }
+  .fp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 540px) { .fp-grid { grid-template-columns: 1fr; } }
+  .fp-item {
+    padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: #faf9f7;
+  }
+  .fp-item-label { font-size: 12px; color: var(--text-light); margin-bottom: 4px; }
+  .fp-item-value { font-size: 16px; font-weight: 600; color: var(--text); }
+  .fp-item-ratio { font-size: 12px; color: var(--text-light); margin-top: 2px; }
+  .fp-dist { margin-top: 6px; }
+  .fp-dist-bar {
+    display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: #e0e0e0;
+  }
+  .fp-dist-segment { height: 100%; }
+  .fp-dist-labels { font-size: 11px; color: #aaa; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>舌望家康</h1>
+  <div class="subtitle">个人健康档案</div>
+  <div class="nav-bar">
+    <a href="/" class="nav-item">舌诊分析</a>
+    <a href="/family" class="nav-item">家庭档案</a>
+    <a href="/history" class="nav-item">历史记录</a>
+  </div>
+  <div class="member-selector">
+    <span class="ms-label">当前成员：</span>
+    <select id="memberSelect" class="ms-select" onchange="onMemberChange()"></select>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="card">
+    <div class="section-title">健康概览</div>
+    <div class="stats-row">
+      <div class="stat-item">
+        <div class="stat-num" id="statCount">0</div>
+        <div class="stat-label">累计舌诊</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="statLast">-</div>
+        <div class="stat-label">最近舌诊</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="statConstitution">-</div>
+        <div class="stat-label">最近体质</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="fingerprintCard" style="display:none">
+    <div class="section-title">舌象特征档案</div>
+    <div class="fp-id" id="fpId"></div>
+    <div class="fp-grid" id="fpGrid"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">个人信息</div>
+    <div class="form-group">
+      <label class="form-label">昵称</label>
+      <input type="text" class="form-input" id="nickname" placeholder="请输入昵称" maxlength="20" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">年龄</label>
+        <input type="number" class="form-input" id="age" placeholder="年龄" min="1" max="150" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">性别</label>
+        <div class="gender-options">
+          <div class="gender-option" data-val="男" onclick="selectGender(this)">男</div>
+          <div class="gender-option" data-val="女" onclick="selectGender(this)">女</div>
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">主要健康关注点</label>
+      <textarea class="form-textarea" id="healthFocus" placeholder="如：脾胃调理、失眠改善、湿气重、气血不足等"></textarea>
+    </div>
+    <button class="btn-save" id="btnSave" onclick="saveProfile()">保存档案</button>
+  </div>
+
+</div>
+
+<div class="toast" id="toast">保存成功</div>
+
+<script>
+let currentMemberId = 1;
+let selectedGender = '';
+
+// ===== 成员选择 =====
+function loadMembers() {
+  return fetch('/api/v1/members')
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code !== 0 || !resp.data) return;
+      var sel = document.getElementById('memberSelect');
+      sel.innerHTML = '';
+      resp.data.forEach(function(m) {
+        var opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : '');
+        sel.appendChild(opt);
+      });
+      // 优先从 URL 参数读取 member_id（从 family.html 跳转时携带）
+      var urlMemberId = new URLSearchParams(location.search).get('member_id');
+      if (urlMemberId) {
+        currentMemberId = parseInt(urlMemberId) || 1;
+        sessionStorage.setItem('currentMemberId', currentMemberId);
+      } else {
+        var saved = sessionStorage.getItem('currentMemberId');
+        if (saved) { currentMemberId = parseInt(saved); }
+      }
+      sel.value = currentMemberId;
+    });
+}
+
+function onMemberChange() {
+  var sel = document.getElementById('memberSelect');
+  currentMemberId = parseInt(sel.value) || 1;
+  sessionStorage.setItem('currentMemberId', currentMemberId);
+  loadProfile();
+  loadStats();
+  loadFingerprint();
+}
+
+// ===== 档案 =====
+function loadProfile() {
+  fetch('/api/v1/profile?member_id=' + currentMemberId)
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code === 0 && resp.data) {
+        var d = resp.data;
+        document.getElementById('nickname').value = d.nickname || d.name || '';
+        document.getElementById('age').value = d.age || '';
+        document.getElementById('healthFocus').value = d.health_focus || '';
+        selectedGender = d.gender || '';
+        document.querySelectorAll('.gender-option').forEach(function(el) {
+          el.classList.toggle('selected', el.dataset.val === selectedGender);
+        });
+      }
+    });
+}
+
+function saveProfile() {
+  var data = {
+    name: document.getElementById('nickname').value.trim() || '未命名',
+    nickname: document.getElementById('nickname').value.trim(),
+    age: parseInt(document.getElementById('age').value) || null,
+    gender: selectedGender,
+    health_focus: document.getElementById('healthFocus').value.trim(),
+  };
+  var btn = document.getElementById('btnSave');
+  btn.disabled = true; btn.textContent = '保存中...';
+  fetch('/api/v1/profile?member_id=' + currentMemberId, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  })
+    .then(r => r.json())
+    .then(resp => {
+      btn.disabled = false; btn.textContent = '保存档案';
+      showToast(resp.code === 0 ? '保存成功' : '保存失败');
+    })
+    .catch(err => { btn.disabled = false; btn.textContent = '保存档案'; showToast('网络错误', true); });
+}
+
+// ===== 统计 =====
+function loadStats() {
+  fetch('/api/v1/history?limit=999&member_id=' + currentMemberId)
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code === 0 && resp.data) {
+        var list = resp.data;
+        document.getElementById('statCount').textContent = list.length;
+        if (list.length > 0) {
+          var latest = list[0];
+          document.getElementById('statLast').textContent = latest.created_at ? latest.created_at.substring(5, 10) : '-';
+          document.getElementById('statConstitution').textContent = latest.constitution || '-';
+        } else {
+          document.getElementById('statLast').textContent = '-';
+          document.getElementById('statConstitution').textContent = '-';
+        }
+      }
+    });
+}
+
+// ===== 舌象指纹 =====
+function loadFingerprint() {
+  fetch('/api/v1/members/' + currentMemberId + '/fingerprint')
+    .then(r => r.json())
+    .then(resp => {
+      var card = document.getElementById('fingerprintCard');
+      if (resp.code !== 0 || !resp.data || resp.data.total_records === 0) {
+        card.style.display = 'none';
+        return;
+      }
+      card.style.display = 'block';
+
+      var fp = resp.data;
+      document.getElementById('fpId').textContent = '指纹ID: ' + fp.fingerprint_id + '  |  基于最近 ' + fp.total_records + ' 次舌诊';
+
+      var grid = document.getElementById('fpGrid');
+      grid.innerHTML = '';
+
+      var labels = { color: '舌色', coated: '苔色', crack: '裂纹', indent: '齿痕' };
+      var colorMap = {
+        'red': '#e74c3c', 'white': '#bdc3c7', 'crimson': '#8e1a0d',
+        'yellow': '#f1c40f', 'nocoated': '#95a5a6', 'white_coated': '#ecf0f1',
+        'normal': '#27ae60', 'crack': '#e67e22', 'indentation': '#3498db',
+      };
+
+      ['color', 'coated', 'crack', 'indent'].forEach(function(dim) {
+        var stat = fp.feature_distribution[dim];
+        if (!stat) return;
+
+        var distHtml = '';
+        var total = stat.total || 1;
+        stat.distribution.forEach(function(d) {
+          var pct = Math.round(d.count / total * 100);
+          var c = colorMap[d.name] || '#ccc';
+          distHtml += '<div class="fp-dist-segment" style="width:' + pct + '%;background:' + c + '" title="' + d.name + ': ' + d.count + '次 (' + pct + '%)"></div>';
+        });
+
+        var distLabels = stat.distribution.map(function(d) {
+          return d.name + ' ' + d.count + '次';
+        }).join(' · ');
+
+        grid.insertAdjacentHTML('beforeend',
+          '<div class="fp-item">' +
+            '<div class="fp-item-label">' + labels[dim] + '</div>' +
+            '<div class="fp-item-value">' + stat.dominant_name + '</div>' +
+            '<div class="fp-item-ratio">出现 ' + stat.dominant_count + '/' + stat.total + ' 次 (' + Math.round(stat.ratio*100) + '%)</div>' +
+            '<div class="fp-dist"><div class="fp-dist-bar">' + distHtml + '</div></div>' +
+            '<div class="fp-dist-labels">' + distLabels + '</div>' +
+          '</div>'
+        );
+      });
+    });
+}
+
+// ===== 性别选择 =====
+function selectGender(el) {
+  document.querySelectorAll('.gender-option').forEach(function(e) { e.classList.remove('selected'); });
+  el.classList.add('selected');
+  selectedGender = el.dataset.val;
+}
+
+// ===== Toast =====
+function showToast(msg, isError) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = isError ? '#e74c3c' : '#27ae60';
+  t.classList.add('active');
+  setTimeout(function() { t.classList.remove('active'); }, 2000);
+}
+
+// ===== 初始化 =====
+loadMembers().then(function() {
+  loadProfile();
+  loadStats();
+  loadFingerprint();
+});
+</script>
+</body>
+</html>

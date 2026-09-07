@@ -1,0 +1,2339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>舌望家康 — AI 智能舌诊工作站</title>
+<style>
+/* ============================================================
+   全局变量 & 重置
+   ============================================================ */
+:root {
+  --bg-deep: #F7F1E8;
+  --bg-base: #FFFDF9;
+  --bg-card: #FFFDF9;
+  --bg-card-hover: #FAF5EC;
+  --bg-sidebar: #FBF4EA;
+  --bg-input: #F5EFE4;
+  --border: #E9DDC9;
+  --border-hover: #D8C8AE;
+  --text: #3B2F27;
+  --text-secondary: #6E5F52;
+  --text-muted: #9C8C7B;
+  --primary: #BC3B2A;
+  --primary-light: #D05A43;
+  --primary-dark: #8E2B1E;
+  --primary-grad: linear-gradient(135deg, #C94B32 0%, #9E2F1F 100%);
+  --gold: #C29A5B;
+  --accent: #C29A5B;
+  --accent-grad: linear-gradient(135deg, #C9A468 0%, #B58A4A 100%);
+  --warning: #C08A2E;
+  --success: #6B8E6B;
+  --danger: #C0392B;
+  --info: #5E7F9A;
+  --shadow: 0 10px 34px rgba(142,43,30,0.08);
+  --shadow-sm: 0 3px 14px rgba(142,43,30,0.06);
+  --shadow-glow: 0 0 24px rgba(188,59,42,0.15);
+  --radius: 18px;
+  --radius-sm: 13px;
+  --radius-xs: 9px;
+  --sidebar-w: 240px;
+  --topbar-h: 64px;
+  --font-serif: "Kaiti SC","STKaiti","KaiTi","楷体","FangSong","仿宋",serif;
+  --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+html { font-size: 15px; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(1200px 520px at 88% -120px, rgba(194,154,91,0.12), transparent 60%),
+    radial-gradient(900px 420px at 6% -80px, rgba(188,59,42,0.08), transparent 55%),
+    var(--bg-deep);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+  overflow: hidden;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(15,23,42,0.1); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(15,23,42,0.2); }
+
+/* ============================================================
+   布局
+   ============================================================ */
+.app-layout { display: flex; height: 100vh; }
+
+/* === 侧边栏 === */
+.sidebar {
+  width: var(--sidebar-w);
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  z-index: 100;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sidebar-logo {
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-logo .logo-icon {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  background: var(--primary-grad);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; color: #fff;
+  box-shadow: 0 6px 16px rgba(142,43,30,0.28);
+  position: relative;
+}
+.sidebar-logo .logo-icon::after {
+  content: ''; position: absolute; inset: 3px;
+  border: 1px solid rgba(255,255,255,0.35); border-radius: 7px; pointer-events: none;
+}
+.sidebar-logo .logo-text { font-size: 19px; font-weight: 700; letter-spacing: 3px; font-family: var(--font-serif); }
+.sidebar-logo .logo-sub { font-size: 9px; color: var(--text-muted); letter-spacing: 2.5px; }
+
+.sidebar-nav { flex: 1; padding: 16px 12px; overflow-y: auto; }
+.nav-section-label {
+  font-size: 10px; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 1.5px;
+  padding: 8px 12px; margin-top: 8px;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 14px; border-radius: var(--radius-sm);
+  cursor: pointer; color: var(--text-secondary);
+  font-size: 14px; font-weight: 500;
+  margin-bottom: 4px; transition: var(--transition);
+  position: relative; user-select: none;
+}
+.nav-item:hover { background: var(--bg-card); color: var(--text); }
+.nav-item.active {
+  background: var(--primary-grad); color: #fff;
+  box-shadow: 0 4px 12px rgba(188,59,42,0.3);
+}
+.nav-item .nav-icon { font-size: 18px; width: 24px; text-align: center; }
+
+.sidebar-status { padding: 16px 20px; border-top: 1px solid var(--border); }
+.status-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 8px var(--success); }
+.status-dot.offline { background: var(--text-muted); box-shadow: none; }
+.status-dot.loading { background: var(--warning); animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* === 主区域 === */
+.main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+.topbar {
+  height: var(--topbar-h);
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 28px; flex-shrink: 0;
+}
+.topbar-title { font-size: 19px; font-weight: 700; font-family: var(--font-serif); letter-spacing: 1px; }
+.topbar-title .subtitle { font-size: 12px; color: var(--text-muted); font-weight: 400; margin-left: 8px; }
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.member-selector {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 6px 14px; cursor: pointer;
+}
+.member-selector:hover { border-color: var(--border-hover); }
+.member-selector .ms-icon { font-size: 14px; }
+.member-selector select {
+  background: transparent; border: none; color: var(--text);
+  font-size: 13px; outline: none; cursor: pointer; min-width: 100px;
+}
+.member-selector select option { color: #3b2f27; background: var(--bg-base); }
+.ai-status-badge {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 20px; padding: 4px 12px; font-size: 12px; color: var(--text-secondary);
+}
+
+.content-area { flex: 1; overflow-y: auto; padding: 28px; }
+
+/* ============================================================
+   页面
+   ============================================================ */
+.page { display: none; animation: fadeIn 0.3s ease; }
+.page.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ============================================================
+   通用组件
+   ============================================================ */
+.card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 24px; backdrop-filter: blur(10px);
+}
+.card-title {
+  font-size: 16px; font-weight: 700; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-serif); letter-spacing: 1px;
+}
+.card-title::before {
+  content: ''; width: 4px; height: 17px;
+  background: linear-gradient(180deg, var(--primary), var(--gold));
+  border-radius: 2px;
+}
+
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 28px; border: none; border-radius: var(--radius-sm);
+  background: var(--primary-grad); color: #fff;
+  font-size: 14px; font-weight: 600; cursor: pointer; transition: var(--transition);
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(188,59,42,0.3); }
+.btn-primary:active { transform: translateY(0); }
+.btn-primary:disabled { background: var(--text-muted); cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 20px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text);
+  font-size: 13px; font-weight: 500; cursor: pointer; transition: var(--transition);
+}
+.btn-secondary:hover { border-color: var(--border-hover); background: var(--bg-card-hover); }
+
+.btn-sm {
+  padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius-xs);
+  background: var(--bg-input); color: var(--text); font-size: 12px; cursor: pointer; transition: var(--transition);
+}
+.btn-sm:hover { border-color: var(--border-hover); }
+.btn-sm.danger { color: var(--danger); border-color: rgba(192,57,43,0.3); }
+.btn-sm.danger:hover { background: rgba(192,57,43,0.1); }
+
+.form-group { margin-bottom: 16px; }
+.form-label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; font-weight: 500; }
+.form-input {
+  width: 100%; padding: 10px 14px;
+  background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-xs);
+  color: var(--text); font-size: 14px; outline: none; transition: var(--transition); font-family: inherit;
+}
+.form-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(188,59,42,0.1); }
+.form-input::placeholder { color: var(--text-muted); }
+.form-row { display: flex; gap: 16px; }
+.form-row .form-group { flex: 1; }
+
+.gender-options { display: flex; gap: 8px; }
+.gender-option {
+  flex: 1; padding: 8px; text-align: center;
+  border: 1px solid var(--border); border-radius: var(--radius-xs);
+  cursor: pointer; font-size: 13px; color: var(--text-secondary); transition: var(--transition);
+}
+.gender-option:hover { border-color: var(--border-hover); }
+.gender-option.selected { border-color: var(--primary); background: rgba(188,59,42,0.1); color: var(--primary); }
+
+.toast {
+  position: fixed; top: 80px; left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: var(--bg-card); border: 1px solid var(--border); color: var(--text);
+  padding: 12px 24px; border-radius: var(--radius-sm); font-size: 14px;
+  z-index: 9999; opacity: 0; pointer-events: none; transition: var(--transition);
+  backdrop-filter: blur(10px); box-shadow: var(--shadow);
+}
+.toast.active { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ============================================================
+   首页 — Dashboard
+   ============================================================ */
+.dash-hero {
+  background: linear-gradient(120deg, rgba(188,59,42,0.07) 0%, rgba(194,154,91,0.09) 55%, rgba(194,154,91,0.03) 100%);
+  border: 1px solid rgba(194,154,91,0.25); border-radius: var(--radius);
+  padding: 38px 40px; margin-bottom: 24px; position: relative; overflow: hidden;
+}
+.dash-hero::before {
+  content: ''; position: absolute; top: -55%; right: -8%;
+  width: 420px; height: 420px;
+  background: radial-gradient(circle, rgba(194,154,91,0.14) 0%, transparent 68%); border-radius: 50%;
+}
+.dash-hero::after {
+  content: '舌'; position: absolute; right: 26px; bottom: -34px;
+  font-family: var(--font-serif); font-size: 160px; line-height: 1;
+  color: rgba(188,59,42,0.06); pointer-events: none; user-select: none;
+}
+.dash-hero h1 { font-size: 34px; font-weight: 700; margin-bottom: 10px; position: relative; font-family: var(--font-serif); letter-spacing: 2px; }
+.dash-hero .hero-sub { font-size: 15px; color: var(--text-secondary); margin-bottom: 24px; position: relative; }
+.dash-hero .hero-actions { display: flex; gap: 12px; position: relative; z-index: 1; }
+
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+.stat-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px; transition: var(--transition);
+}
+.stat-card:hover { border-color: var(--border-hover); transform: translateY(-2px); }
+.stat-card .stat-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin-bottom: 12px;
+}
+.stat-card .stat-icon.teal { background: rgba(188,59,42,0.12); }
+.stat-card .stat-icon.coral { background: rgba(188,59,42,0.12); }
+.stat-card .stat-icon.blue { background: rgba(194,154,91,0.16); }
+.stat-card .stat-icon.purple { background: rgba(194,154,91,0.16); }
+.stat-card .stat-value { font-size: 28px; font-weight: 800; margin-bottom: 4px; }
+.stat-card .stat-label { font-size: 12px; color: var(--text-muted); }
+
+.dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+
+.pipeline-vis { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
+.pipeline-node { flex: 1; text-align: center; position: relative; }
+.pipeline-node .pn-icon {
+  width: 56px; height: 56px; margin: 0 auto 8px;
+  border-radius: 14px; background: var(--bg-input); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center; font-size: 24px; transition: var(--transition);
+}
+.pipeline-node:hover .pn-icon { border-color: var(--primary); box-shadow: var(--shadow-glow); transform: scale(1.05); }
+.pipeline-node .pn-title { font-size: 12px; font-weight: 600; }
+.pipeline-node .pn-desc { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+.pipeline-arrow { color: var(--text-muted); font-size: 20px; flex-shrink: 0; animation: flowRight 2s infinite; }
+@keyframes flowRight { 0%, 100% { opacity: 0.3; transform: translateX(0); } 50% { opacity: 1; transform: translateX(3px); } }
+
+.innovation-list { display: flex; flex-direction: column; gap: 12px; }
+.innovation-item {
+  display: flex; gap: 14px; align-items: flex-start;
+  padding: 14px; background: var(--bg-input); border-radius: var(--radius-sm);
+  border: 1px solid var(--border); transition: var(--transition);
+}
+.innovation-item:hover { border-color: var(--border-hover); background: var(--bg-card-hover); }
+.innov-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;
+}
+.innov-icon.teal { background: rgba(188,59,42,0.12); }
+.innov-icon.blue { background: rgba(194,154,91,0.16); }
+.innov-icon.green { background: rgba(194,154,91,0.16); }
+.innov-icon.orange { background: rgba(188,59,42,0.12); }
+.innov-icon.purple { background: rgba(194,154,91,0.16); }
+.innov-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.innov-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+
+.recent-item {
+  display: flex; gap: 12px; align-items: center;
+  padding: 12px; border-radius: var(--radius-xs); cursor: pointer; transition: var(--transition);
+}
+.recent-item:hover { background: var(--bg-card-hover); }
+.recent-thumb { width: 48px; height: 48px; border-radius: var(--radius-xs); object-fit: cover; background: var(--bg-input); flex-shrink: 0; }
+.recent-info { flex: 1; min-width: 0; }
+.recent-date { font-size: 14px; font-weight: 600; }
+.recent-tags { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.recent-arrow { color: var(--text-muted); font-size: 18px; }
+
+/* ============================================================
+   AI 舌诊页 — Split Panel
+   ============================================================ */
+.diagnose-layout { display: grid; grid-template-columns: 420px 1fr; gap: 24px; height: calc(100vh - var(--topbar-h) - 56px); overflow: hidden; }
+
+.upload-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; overflow-y: auto; overflow-x: hidden; }
+.upload-panel::-webkit-scrollbar { width: 4px; }
+.upload-panel::-webkit-scrollbar-thumb { background: rgba(15,23,42,0.08); border-radius: 2px; }
+.upload-zone {
+  border: 2px dashed var(--gold); border-radius: var(--radius-sm);
+  padding: 40px 20px; text-align: center; cursor: pointer; transition: var(--transition); position: relative;
+  background: var(--bg-card);
+}
+.upload-zone:hover, .upload-zone.dragover { border-color: var(--primary); background: rgba(188,59,42,0.05); }
+.upload-zone img.preview { max-width: 100%; max-height: 300px; border-radius: var(--radius-sm); object-fit: contain; }
+.upload-icon { font-size: 48px; margin-bottom: 12px; }
+.upload-zone p { color: var(--text-secondary); font-size: 14px; }
+.upload-zone .hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+.upload-actions { display: flex; gap: 10px; margin-top: 16px; }
+.btn-camera, .btn-gallery {
+  flex: 1; padding: 12px; border: none; border-radius: var(--radius-sm);
+  font-size: 14px; font-weight: 600; cursor: pointer; transition: var(--transition);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn-camera { background: var(--primary-grad); color: #fff; }
+.btn-camera:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(188,59,42,0.3); }
+.btn-gallery { background: var(--bg-input); color: var(--text); border: 1px solid var(--border); }
+.btn-gallery:hover { border-color: var(--border-hover); }
+.btn-reselect {
+  display: block; width: 100%; padding: 10px; margin-top: 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-xs);
+  background: var(--bg-input); color: var(--text-secondary); font-size: 13px; cursor: pointer; transition: var(--transition);
+}
+.btn-reselect:hover { border-color: var(--border-hover); }
+.camera-hint {
+  margin-top: 12px; padding: 12px 14px;
+  background: rgba(192,138,46,0.08); border: 1px solid rgba(192,138,46,0.2);
+  border-radius: var(--radius-xs); font-size: 12px; color: #C08A2E; line-height: 1.6;
+}
+.loading-wrap { display: none; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; padding: 16px; }
+.loading-wrap.active { display: flex; }
+.spinner { width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 13px; color: var(--text-secondary); }
+.error-box {
+  display: none; margin-top: 12px; padding: 12px 14px;
+  background: rgba(192,57,43,0.08); border: 1px solid rgba(192,57,43,0.2);
+  border-radius: var(--radius-xs); font-size: 13px; color: var(--danger);
+}
+
+.results { display: none; }
+.results.active { display: block; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
+.results.active::-webkit-scrollbar { width: 4px; }
+.results.active::-webkit-scrollbar-thumb { background: rgba(15,23,42,0.08); border-radius: 2px; }
+.results-empty {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 60px 40px; text-align: center;
+}
+.results-empty .icon { font-size: 56px; margin-bottom: 16px; opacity: 0.3; }
+.results-empty p { color: var(--text-muted); font-size: 14px; }
+
+.section-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; font-family: var(--font-serif); letter-spacing: 1px; }
+.section-title .icon { font-size: 18px; }
+
+.feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 14px; }
+.feature-item { background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; }
+.feature-label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+.feature-row { display: flex; align-items: center; gap: 10px; }
+.feature-value { font-size: 16px; font-weight: 700; min-width: 50px; }
+.conf-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.conf-bar-fill { height: 100%; border-radius: 3px; width: 0; transition: width 0.6s ease; }
+.feature-conf { font-size: 12px; color: var(--text-secondary); min-width: 35px; text-align: right; }
+.suggestion-box {
+  background: var(--bg-input); border-radius: var(--radius-xs);
+  padding: 12px 14px; font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-top: 12px;
+}
+.warning-item {
+  padding: 8px 12px; background: rgba(192,138,46,0.08);
+  border-left: 3px solid var(--warning); border-radius: var(--radius-xs);
+  font-size: 12px; color: #C08A2E; margin-top: 8px;
+}
+
+.constitution-banner {
+  background: linear-gradient(135deg, rgba(188,59,42,0.1) 0%, rgba(188,59,42,0.03) 100%);
+  border: 1px solid rgba(188,59,42,0.2); border-radius: var(--radius);
+  padding: 20px 24px; margin-bottom: 16px;
+}
+.cb-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+.cb-type { font-size: 22px; font-weight: 800; color: var(--primary); margin-bottom: 6px; }
+.cb-desc { font-size: 13px; color: var(--text-secondary); }
+
+.analysis-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.analysis-card { background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; }
+.analysis-card.normal { border-left: 3px solid var(--success); }
+.analysis-card.mild { border-left: 3px solid var(--warning); }
+.analysis-card.moderate, .analysis-card.severe { border-left: 3px solid var(--danger); }
+.ac-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ac-icon { font-size: 18px; }
+.ac-title { font-size: 13px; font-weight: 600; flex: 1; }
+.ac-tag { font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+.ac-tag.normal { background: rgba(107,142,107,0.15); color: var(--success); }
+.ac-tag.mild { background: rgba(192,138,46,0.15); color: var(--warning); }
+.ac-tag.moderate, .ac-tag.severe { background: rgba(192,57,43,0.15); color: var(--danger); }
+.ac-tag.unknown { background: var(--bg-card); color: var(--text-muted); }
+.ac-summary { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.ac-detail { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+
+.advice-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.advice-item:last-child { border-bottom: none; }
+.adv-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--bg-input); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.adv-title { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.adv-text { font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
+
+.image-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.image-box p { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; text-align: center; }
+.image-box img { width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+
+.alert-box { display: flex; gap: 12px; padding: 12px; border-radius: var(--radius-xs); margin-bottom: 8px; }
+.alert-box.warning { background: rgba(192,138,46,0.08); }
+.alert-box.severe { background: rgba(192,57,43,0.08); }
+.alert-box.info { background: rgba(94,127,154,0.08); }
+.alert-icon { font-size: 20px; flex-shrink: 0; }
+.alert-title { font-size: 13px; font-weight: 600; }
+.alert-text { font-size: 12px; color: var(--text-secondary); }
+
+.disclaimer { text-align: center; font-size: 11px; color: var(--text-muted); padding: 16px; margin-top: 16px; line-height: 1.6; }
+
+/* ============================================================
+   历史趋势页
+   ============================================================ */
+.trend-section { margin-bottom: 20px; }
+.trend-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+.trend-chart {
+  display: flex; align-items: flex-end; gap: 6px;
+  min-height: 80px; padding: 12px; background: var(--bg-input);
+  border-radius: var(--radius-xs); overflow-x: auto;
+}
+.trend-bar-group { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 32px; }
+.trend-bar { width: 24px; border-radius: 4px 4px 0 0; transition: height 0.4s ease; }
+.trend-bar-value { font-size: 10px; color: var(--text-muted); }
+.trend-bar-date { font-size: 9px; color: var(--text-muted); }
+
+.history-item {
+  display: flex; gap: 14px; align-items: center;
+  padding: 14px; border-radius: var(--radius-sm); cursor: pointer;
+  transition: var(--transition); border: 1px solid var(--border); margin-bottom: 8px;
+}
+.history-item:hover { border-color: var(--border-hover); background: var(--bg-card-hover); }
+.history-thumb { width: 56px; height: 56px; border-radius: var(--radius-xs); object-fit: cover; background: var(--bg-input); flex-shrink: 0; }
+.history-info { flex: 1; }
+.history-date { font-size: 14px; font-weight: 600; }
+.history-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.history-tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--bg-input); color: var(--text-secondary); }
+.history-constitution { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.history-delete {
+  padding: 5px 10px; border: 1px solid rgba(192,57,43,0.3);
+  border-radius: var(--radius-xs); background: transparent; color: var(--danger);
+  font-size: 12px; cursor: pointer; transition: var(--transition);
+}
+.history-delete:hover { background: rgba(192,57,43,0.1); }
+
+.empty-state { text-align: center; padding: 48px 20px; }
+.empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.3; }
+.empty-state p { color: var(--text-muted); font-size: 14px; margin-bottom: 12px; }
+.btn-link { color: var(--primary); font-size: 13px; cursor: pointer; text-decoration: none; }
+.btn-link:hover { text-decoration: underline; }
+
+/* ============================================================
+   知识库页
+   ============================================================ */
+.kb-search-bar { display: flex; gap: 12px; margin-bottom: 20px; }
+.kb-search-bar input {
+  flex: 1; padding: 12px 16px; background: var(--bg-input);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text); font-size: 14px; outline: none; transition: var(--transition);
+}
+.kb-search-bar input:focus { border-color: var(--primary); }
+.kb-search-bar button {
+  padding: 12px 24px; border: none; border-radius: var(--radius-sm);
+  background: var(--primary-grad); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; transition: var(--transition);
+}
+.kb-search-bar button:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(188,59,42,0.3); }
+
+.kb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.kb-item {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px; cursor: pointer; transition: var(--transition);
+}
+.kb-item:hover { border-color: var(--border-hover); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.kb-item-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+.kb-item-meta { display: flex; gap: 8px; font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
+.kb-item-cat { background: rgba(188,59,42,0.1); color: var(--primary); padding: 2px 8px; border-radius: 10px; }
+.kb-item-preview { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+.kb-empty { grid-column: 1 / -1; text-align: center; padding: 48px; }
+.kb-empty .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.3; }
+.kb-empty p { color: var(--text-muted); }
+.kb-fab {
+  position: fixed; bottom: 32px; right: 32px;
+  width: 56px; height: 56px; border-radius: 50%;
+  background: var(--primary-grad); color: #fff; font-size: 24px;
+  border: none; cursor: pointer; box-shadow: 0 4px 16px rgba(188,59,42,0.3);
+  transition: var(--transition); z-index: 50;
+}
+.kb-fab:hover { transform: scale(1.1); box-shadow: 0 6px 24px rgba(188,59,42,0.4); }
+
+/* ============================================================
+   档案页
+   ============================================================ */
+.profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stat-item { text-align: center; padding: 16px; background: var(--bg-input); border-radius: var(--radius-sm); }
+.stat-num { font-size: 24px; font-weight: 800; color: var(--primary); }
+.stat-label { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+.fp-id { font-size: 11px; color: var(--text-muted); margin-bottom: 14px; }
+.fp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fp-item { background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; }
+.fp-item-label { font-size: 12px; color: var(--text-muted); }
+.fp-item-value { font-size: 16px; font-weight: 700; margin: 2px 0; }
+.fp-item-ratio { font-size: 11px; color: var(--text-secondary); }
+.fp-dist { margin-top: 8px; }
+.fp-dist-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; display: flex; }
+.fp-dist-segment { height: 100%; transition: width 0.4s ease; }
+.fp-dist-labels { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+
+.member-card {
+  display: flex; gap: 12px; align-items: center;
+  padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  margin-bottom: 8px; transition: var(--transition);
+}
+.member-card:hover { border-color: var(--border-hover); }
+.member-avatar {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 700; color: #fff; flex-shrink: 0;
+}
+.member-name { font-size: 14px; font-weight: 600; }
+.member-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.member-actions { margin-left: auto; display: flex; gap: 6px; }
+
+/* ============================================================
+   AI 聊天页
+   ============================================================ */
+.chat-page { display: flex; flex-direction: column; height: calc(100vh - var(--topbar-h) - 56px); }
+.app-layout.sidebar-collapsed .chat-page { height: calc(100vh - var(--topbar-h) - 56px); }
+.chat-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.ch-title { font-size: 18px; font-weight: 700; }
+.ch-status { font-size: 12px; padding: 4px 12px; border-radius: 20px; background: var(--bg-input); color: var(--text-secondary); }
+.chat-messages {
+  flex: 1; overflow-y: auto; padding: 20px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.chat-welcome { text-align: center; padding: 40px 20px; }
+.cw-icon { font-size: 48px; margin-bottom: 12px; }
+.cw-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.cw-desc { font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; }
+.cw-hints { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 500px; margin: 0 auto; }
+.cw-hint {
+  padding: 10px 14px; background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); font-size: 13px; cursor: pointer; transition: var(--transition); color: var(--text-secondary);
+}
+.cw-hint:hover { border-color: var(--primary); color: var(--primary); }
+
+.msg {
+  max-width: 70%; padding: 12px 16px; border-radius: var(--radius-sm);
+  font-size: 14px; line-height: 1.6; margin-bottom: 12px;
+  white-space: pre-wrap; word-break: break-word;
+}
+.msg.user { margin-left: auto; background: var(--primary-grad); color: #fff; }
+.msg.bot { margin-right: auto; background: var(--bg-input); border: 1px solid var(--border); }
+.msg-cursor {
+  display: inline-block; width: 2px; height: 14px;
+  background: var(--primary); animation: blink 1s infinite;
+  vertical-align: middle; margin-left: 2px;
+}
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+.sources-wrap { margin: 0 0 16px 0; max-width: 80%; }
+.sources-header {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; font-weight: 600; color: var(--text-secondary);
+  padding: 8px 12px; margin-bottom: 8px;
+  border-bottom: 2px solid var(--primary);
+}
+.sources-count { font-size: 12px; color: var(--primary); }
+.source-card {
+  background: var(--bg-card-hover); border: 1px solid var(--border);
+  border-left: 3px solid var(--primary); border-radius: var(--radius-xs);
+  padding: 10px 14px; margin-bottom: 8px; transition: var(--transition);
+  max-height: 180px; overflow: hidden; display: flex; flex-direction: column;
+}
+.source-card:hover { border-left-color: var(--primary-light); box-shadow: var(--shadow-sm); }
+.source-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; flex-shrink: 0; }
+.source-summary {
+  font-size: 12px; color: var(--primary); font-weight: 500;
+  padding: 4px 8px; margin-bottom: 6px; background: rgba(188,59,42,0.06);
+  border-radius: 4px; flex-shrink: 0; line-height: 1.4;
+}
+.source-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; flex-shrink: 0; }
+.source-excerpt-wrap { overflow-y: auto; flex: 1; min-height: 0; }
+.source-excerpt {
+  font-size: 12px; line-height: 1.6; color: var(--text-secondary);
+  padding: 6px 8px; background: var(--bg-input); border-radius: 4px;
+}
+.source-excerpt.collapsed { max-height: 60px; overflow: hidden; position: relative; }
+.source-excerpt.collapsed::after {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 20px;
+  background: linear-gradient(transparent, var(--bg-input));
+}
+.source-expand-btn {
+  display: inline-block; font-size: 11px; color: var(--primary);
+  cursor: pointer; margin-top: 4px; user-select: none;
+  border: none; background: none; padding: 2px 0;
+}
+.source-expand-btn:hover { text-decoration: underline; }
+
+.chat-input-bar { display: flex; gap: 12px; margin-top: 16px; }
+.chat-input-bar input {
+  flex: 1; padding: 14px 18px; background: var(--bg-input);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text); font-size: 14px; outline: none; transition: var(--transition);
+}
+.chat-input-bar input:focus { border-color: var(--primary); }
+.chat-input-bar button {
+  padding: 14px 28px; border: none; border-radius: var(--radius-sm);
+  background: var(--primary-grad); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; transition: var(--transition);
+}
+.chat-input-bar button:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(188,59,42,0.3); }
+
+/* ============================================================
+   Modal
+   ============================================================ */
+.modal-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6); z-index: 1000;
+  align-items: center; justify-content: center; backdrop-filter: blur(4px);
+}
+.modal-overlay.active { display: flex; }
+.modal-content {
+  background: var(--bg-base); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 28px; width: 440px; max-width: 90vw; position: relative;
+}
+.modal-close {
+  position: absolute; top: 16px; right: 16px;
+  background: none; border: none; color: var(--text-muted); font-size: 24px; cursor: pointer; line-height: 1;
+}
+.modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+
+.detail-modal {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6); z-index: 1000;
+  align-items: center; justify-content: center; backdrop-filter: blur(4px);
+}
+.detail-modal.active { display: flex; }
+.detail-content {
+  background: var(--bg-base); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 28px; width: 560px; max-width: 90vw; max-height: 80vh; overflow-y: auto; position: relative;
+}
+
+.kb-editor-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6); z-index: 1000;
+  align-items: center; justify-content: center; backdrop-filter: blur(4px);
+}
+.kb-editor-overlay.active { display: flex; }
+.kb-editor {
+  background: var(--bg-base); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 28px; width: 560px; max-width: 90vw; position: relative;
+}
+.kb-editor h3 { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+.kb-editor textarea {
+  width: 100%; min-height: 180px; padding: 12px 14px;
+  background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-xs);
+  color: var(--text); font-size: 14px; outline: none; resize: vertical; font-family: inherit;
+}
+.kb-editor textarea:focus { border-color: var(--primary); }
+.btn-row { display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; }
+.btn-cancel {
+  padding: 10px 20px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text); font-size: 14px; cursor: pointer; transition: var(--transition);
+}
+.btn-cancel:hover { border-color: var(--border-hover); }
+.btn-save {
+  padding: 10px 20px; border: none; border-radius: var(--radius-sm);
+  background: var(--primary-grad); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; transition: var(--transition);
+}
+
+/* ============================================================
+   摄像头引导框
+   ============================================================ */
+.camera-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: #000; z-index: 2000;
+  flex-direction: column; align-items: center; justify-content: center;
+}
+.camera-overlay.active { display: flex; }
+.camera-overlay video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.guide-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 2; }
+.guide-text-top { color: #fff; font-size: 18px; font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,0.8); margin-bottom: 20px; }
+.guide-shape { width: 280px; max-width: 40%; height: 320px; position: relative; }
+.guide-mask { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.guide-shape svg.outline { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; z-index: 2; pointer-events: none; }
+.guide-text-bottom { color: rgba(255,255,255,0.75); font-size: 14px; text-shadow: 0 1px 4px rgba(0,0,0,0.8); margin-top: 20px; }
+.camera-controls { position: absolute; bottom: 0; left: 0; right: 0; padding: 32px; display: flex; align-items: center; justify-content: center; gap: 40px; z-index: 3; }
+.btn-close-camera { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.15); border: none; color: #fff; font-size: 20px; cursor: pointer; transition: var(--transition); }
+.btn-close-camera:hover { background: rgba(255,255,255,0.25); }
+.btn-shutter { width: 72px; height: 72px; border-radius: 50%; background: #fff; border: 4px solid rgba(255,255,255,0.3); box-shadow: 0 0 0 4px rgba(255,255,255,0.15); font-size: 28px; cursor: pointer; transition: var(--transition); }
+.btn-shutter:hover { transform: scale(1.05); }
+.btn-shutter:active { transform: scale(0.95); }
+.btn-switch-camera { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.15); border: none; color: #fff; font-size: 20px; cursor: pointer; transition: var(--transition); }
+.btn-switch-camera:hover { background: rgba(255,255,255,0.25); }
+.camera-preview { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; }
+.camera-preview-actions { position: absolute; bottom: 0; left: 0; right: 0; padding: 32px; display: none; align-items: center; justify-content: center; gap: 20px; z-index: 3; }
+.btn-retake { padding: 14px 28px; border-radius: var(--radius-sm); background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; transition: var(--transition); }
+.btn-retake:hover { background: rgba(255,255,255,0.25); }
+.btn-use-photo { padding: 14px 36px; border-radius: var(--radius-sm); background: var(--primary-grad); border: none; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; transition: var(--transition); }
+.btn-use-photo:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(188,59,42,0.3); }
+
+@media (max-width: 1024px) {
+  .diagnose-layout { grid-template-columns: 1fr; height: auto; overflow: visible; }
+  .upload-panel { overflow-y: visible; }
+  .results.active { overflow-y: visible; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .dash-grid { grid-template-columns: 1fr; }
+  .profile-grid { grid-template-columns: 1fr; }
+  .feature-grid { grid-template-columns: 1fr; }
+  .analysis-grid { grid-template-columns: 1fr; }
+  .fp-grid { grid-template-columns: 1fr; }
+}
+
+/* ============================================================
+   侧边栏折叠
+   ============================================================ */
+.sidebar-toggle {
+  position: absolute; top: 20px; right: -12px;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--bg-base); border: 1px solid var(--border);
+  color: var(--text-secondary); font-size: 12px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 101; transition: var(--transition); line-height: 1;
+}
+.sidebar-toggle:hover { border-color: var(--primary); color: var(--primary); }
+.sidebar { position: relative; }
+.app-layout.sidebar-collapsed .sidebar { width: 64px; }
+.app-layout.sidebar-collapsed .sidebar .logo-text,
+.app-layout.sidebar-collapsed .sidebar .logo-sub,
+.app-layout.sidebar-collapsed .sidebar .nav-section-label,
+.app-layout.sidebar-collapsed .sidebar .nav-item span:not(.nav-icon),
+.app-layout.sidebar-collapsed .sidebar .sidebar-status { display: none; }
+.app-layout.sidebar-collapsed .sidebar .nav-item { justify-content: center; padding: 11px 0; }
+.app-layout.sidebar-collapsed .sidebar .sidebar-logo { justify-content: center; padding: 20px 0; }
+.app-layout.sidebar-collapsed .sidebar-toggle .toggle-icon { transform: rotate(180deg); }
+
+/* ============================================================
+   键盘快捷键提示
+   ============================================================ */
+.nav-item { position: relative; }
+.nav-kbd {
+  margin-left: auto; font-size: 10px; padding: 1px 5px;
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 4px; color: var(--text-muted); font-family: monospace;
+  opacity: 0; transition: opacity 0.2s;
+}
+.nav-item:hover .nav-kbd { opacity: 1; }
+.nav-item.active .nav-kbd { background: rgba(255,255,255,0.15); color: rgba(255,255,255,0.7); }
+.app-layout.sidebar-collapsed .nav-kbd { display: none; }
+
+/* ============================================================
+   告警徽章
+   ============================================================ */
+.nav-badge {
+  position: absolute; top: 8px; right: 8px;
+  min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px; background: var(--accent);
+  font-size: 10px; font-weight: 700; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 8px rgba(188,59,42,0.4);
+  animation: badgePulse 2s infinite;
+}
+@keyframes badgePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+.app-layout.sidebar-collapsed .nav-badge { top: 4px; right: 4px; }
+
+/* ============================================================
+   健康评分仪表盘
+   ============================================================ */
+.health-gauge-section {
+  display: flex; align-items: center; gap: 24px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 24px; margin-bottom: 24px;
+}
+.gauge-circle { position: relative; width: 120px; height: 120px; flex-shrink: 0; }
+.gauge-circle svg { transform: rotate(-90deg); }
+.gauge-bg { fill: none; stroke: var(--border); stroke-width: 8; }
+.gauge-fg { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s ease, stroke 0.4s; }
+.gauge-center {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  text-align: center;
+}
+.gauge-value { font-size: 32px; font-weight: 800; line-height: 1; }
+.gauge-unit { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.gauge-info { flex: 1; }
+.gauge-label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+.gauge-status { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.gauge-desc { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+.gauge-tags { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.gauge-tag {
+  font-size: 11px; padding: 3px 10px; border-radius: 10px;
+  background: var(--bg-input); color: var(--text-secondary);
+}
+
+/* ============================================================
+   多步骤加载指示器
+   ============================================================ */
+.loading-steps { display: none; margin-top: 16px; }
+.loading-steps.active { display: block; }
+.loading-step {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 0; font-size: 12px; color: var(--text-muted);
+  transition: var(--transition);
+}
+.loading-step .ls-icon {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--border); display: flex;
+  align-items: center; justify-content: center; font-size: 10px;
+  flex-shrink: 0; transition: var(--transition);
+}
+.loading-step.active { color: var(--primary); }
+.loading-step.active .ls-icon {
+  border-color: var(--primary);
+  border-top-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+.loading-step.done { color: var(--success); }
+.loading-step.done .ls-icon {
+  border-color: var(--success);
+  background: rgba(107,142,107,0.15);
+}
+.loading-step.done .ls-icon::after { content: '\2713'; font-size: 12px; }
+.loading-step.pending .ls-icon { opacity: 0.4; }
+
+/* ============================================================
+   页面级成员选择器
+   ============================================================ */
+.page-member-bar {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 12px 18px; margin-bottom: 20px;
+}
+.pmb-label { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+.pmb-select {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-xs); padding: 6px 12px;
+  color: var(--text); font-size: 13px; outline: none; cursor: pointer;
+  transition: var(--transition); min-width: 140px;
+}
+.pmb-select:hover { border-color: var(--border-hover); }
+.pmb-select:focus { border-color: var(--primary); }
+.pmb-info { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+
+/* ============================================================
+   拖拽提示动画
+   ============================================================ */
+.upload-zone.dragover {
+  border-color: var(--primary) !important;
+  background: rgba(188,59,42,0.06) !important;
+  animation: dragPulse 1s infinite;
+}
+@keyframes dragPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.01); }
+}
+.upload-icon { transition: transform 0.3s; }
+.upload-zone.dragover .upload-icon { transform: scale(1.15); }
+
+/* ============================================================
+   结果出现动画
+   ============================================================ */
+.results.active .card {
+  animation: slideUpFade 0.4s ease backwards;
+}
+.results.active .card:nth-child(1) { animation-delay: 0s; }
+.results.active .card:nth-child(2) { animation-delay: 0.08s; }
+.results.active .card:nth-child(3) { animation-delay: 0.16s; }
+.results.active .card:nth-child(4) { animation-delay: 0.24s; }
+.results.active .card:nth-child(5) { animation-delay: 0.32s; }
+.results.active .card:nth-child(6) { animation-delay: 0.40s; }
+@keyframes slideUpFade {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.constitution-banner.active { animation: slideUpFade 0.4s ease 0.12s backwards; }
+
+/* ============================================================
+   改进空状态
+   ============================================================ */
+.empty-state { padding: 56px 20px; }
+.empty-state .icon { font-size: 56px; margin-bottom: 16px; opacity: 0.2; }
+.empty-state .empty-title { font-size: 16px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+.empty-state .empty-desc { font-size: 13px; color: var(--text-muted); margin-bottom: 16px; }
+
+/* ============================================================
+   Topbar 改进
+   ============================================================ */
+.sidebar-toggle-btn {
+  width: 32px; height: 32px; border: 1px solid var(--border);
+  border-radius: var(--radius-xs); background: var(--bg-input);
+  color: var(--text-secondary); cursor: pointer; font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  transition: var(--transition); flex-shrink: 0;
+}
+.sidebar-toggle-btn:hover { border-color: var(--border-hover); color: var(--text); }
+.topbar-title { display: flex; align-items: center; gap: 12px; }
+</style>
+</head>
+<body>
+
+<div class="app-layout">
+
+<!-- === 侧边栏 === -->
+<div class="sidebar">
+  <button class="sidebar-toggle" onclick="toggleSidebar()" title="折叠/展开侧边栏"><span class="toggle-icon">‹</span></button>
+  <div class="sidebar-logo">
+    <div class="logo-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></div>
+    <div>
+      <div class="logo-text">舌望家康</div>
+      <div class="logo-sub">AI TONGUE AI</div>
+    </div>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-section-label">主功能</div>
+    <div class="nav-item active" onclick="switchTab('home')"><span class="nav-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span></span> <span>工作台</span><span class="nav-kbd">1</span></div>
+    <div class="nav-item" onclick="switchTab('diagnose')"><span class="nav-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></span> <span>AI 舌诊</span><span class="nav-kbd">2</span></div>
+    <div class="nav-item" onclick="switchTab('chat')"><span class="nav-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg></span></span> <span>AI 助手</span><span class="nav-kbd">3</span></div>
+    <div class="nav-section-label">数据管理</div>
+    <div class="nav-item" onclick="switchTab('history')"><span class="nav-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span></span> <span>趋势追踪</span><span class="nav-kbd">4</span><span class="nav-badge" id="historyBadge" style="display:none">0</span></div>
+    <div class="nav-item" onclick="switchTab('knowledge')"><span class="nav-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span></span> <span>知识库</span><span class="nav-kbd">5</span></div>
+    <div class="nav-section-label">个人</div>
+    <div class="nav-item" onclick="switchTab('profile')"><span class="nav-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span></span> <span>健康档案</span><span class="nav-kbd">6</span></div>
+  </div>
+  <div class="sidebar-status">
+    <div class="status-row"><span class="status-dot" id="modelStatusDot"></span><span id="modelStatusText">AI 模型已加载</span></div>
+    <div class="status-row"><span class="status-dot" id="dbStatusDot"></span><span>本地数据库已连接</span></div>
+    <div class="status-row" style="margin-top:10px;font-size:10px;">U-Net + EfficientNet-B0 + YOLO</div>
+  </div>
+</div>
+
+<!-- === 主区域 === -->
+<div class="main-area">
+  <div class="topbar">
+    <div class="topbar-title" id="topbarTitle"><button class="sidebar-toggle-btn" onclick="toggleSidebar()" title="折叠/展开侧边栏">☰</button>工作台 <span class="subtitle">Dashboard</span></div>
+    <div class="topbar-right">
+      <div class="ai-status-badge"><span style="font-size:14px;"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg></span></span><span id="llmStatusBadge">AI 助手待机</span></div>
+      <div class="member-selector"><span class="ms-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span></span><select id="memberSelect" onchange="onMemberChange()"></select></div>
+    </div>
+  </div>
+
+  <div class="content-area">
+
+    <!-- 页面1: 工作台 -->
+    <div class="page active" id="page-home">
+      <div class="dash-hero">
+        <h1>舌望家康 AI 工作台</h1>
+        <div class="hero-sub">AI 中医舌象智能分析 · U-Net 分割 + EfficientNet 多任务分类 + 本地大模型</div>
+        <div class="hero-actions">
+          <button class="btn-primary" onclick="switchTab('diagnose')"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span> 开始 AI 舌诊</button>
+          <button class="btn-secondary" onclick="switchTab('chat')"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg></span> 咨询 AI 助手</button>
+        </div>
+      </div>
+      <div class="health-gauge-section" id="healthGaugeSection" style="display:none">
+        <div class="gauge-circle">
+          <svg width="120" height="120">
+            <circle class="gauge-bg" cx="60" cy="60" r="52"></circle>
+            <circle class="gauge-fg" id="gaugeFg" cx="60" cy="60" r="52" stroke="#BC3B2A" stroke-dasharray="326.7" stroke-dashoffset="326.7"></circle>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-value" id="gaugeValue">--</div>
+            <div class="gauge-unit">健康评分</div>
+          </div>
+        </div>
+        <div class="gauge-info">
+          <div class="gauge-label">基于最近舌象分析的综合评估</div>
+          <div class="gauge-status" id="gaugeStatus">暂无数据</div>
+          <div class="gauge-desc" id="gaugeDesc">完成舌诊后，此处将显示基于舌色、苔色、裂纹、齿痕四维特征的健康评分和体质倾向。</div>
+          <div class="gauge-tags" id="gaugeTags"></div>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon teal"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></div><div class="stat-value" id="dashStatCount">0</div><div class="stat-label">累计舌诊次数</div></div>
+        <div class="stat-card"><div class="stat-icon coral"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span></div><div class="stat-value" id="dashStatMembers">0</div><div class="stat-label">家庭成员</div></div>
+        <div class="stat-card"><div class="stat-icon blue"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span></div><div class="stat-value" id="dashStatLast">-</div><div class="stat-label">最近舌诊</div></div>
+        <div class="stat-card"><div class="stat-icon purple"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19.2 2.5c1 1.5.5 7-4.5 11-2.3 1.8-5 2-7.5 6.5z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></svg></span></div><div class="stat-value" id="dashStatConstitution">-</div><div class="stat-label">最近体质</div></div>
+      </div>
+      <div class="dash-grid">
+        <div class="card">
+          <div class="card-title">AI 诊断流水线</div>
+          <div class="pipeline-vis">
+            <div class="pipeline-node"><div class="pn-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span></div><div class="pn-title">图像输入</div><div class="pn-desc">舌照上传</div></div>
+            <div class="pipeline-arrow"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span></div>
+            <div class="pipeline-node"><div class="pn-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></span></div><div class="pn-title">U-Net 分割</div><div class="pn-desc">舌体提取</div></div>
+            <div class="pipeline-arrow"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span></div>
+            <div class="pipeline-node"><div class="pn-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2a3 3 0 0 0-3 3v1H8a3 3 0 0 0-3 3v1H4a3 3 0 0 0 0 6h1v1a3 3 0 0 0 3 3h1v1a3 3 0 0 0 6 0v-1h1a3 3 0 0 0 3-3v-1h1a3 3 0 0 0 0-6h-1V9a3 3 0 0 0-3-3h-1V5a3 3 0 0 0-3-3z"/><line x1="12" y1="8" x2="12" y2="16"/></svg></span></div><div class="pn-title">EfficientNet</div><div class="pn-desc">四维分类</div></div>
+            <div class="pipeline-arrow"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span></div>
+            <div class="pipeline-node"><div class="pn-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span></div><div class="pn-title">健康报告</div><div class="pn-desc">体质+建议</div></div>
+            <div class="pipeline-arrow"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span></div>
+            <div class="pipeline-node"><div class="pn-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg></span></div><div class="pn-title">AI 助手</div><div class="pn-desc">智能解读</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">核心创新</div>
+          <div class="innovation-list">
+            <div class="innovation-item"><div class="innov-icon teal"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></div><div><div class="innov-title">多任务同步识别</div><div class="innov-desc">EfficientNet-B0 同时输出舌色、苔色、裂纹、齿痕四维结果</div></div></div>
+            <div class="innovation-item"><div class="innov-icon blue"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 4c4 4 12 4 16 0"/><path d="M4 20c4-4 12-4 16 0"/><path d="M4 4c0 6 16 10 16 16"/><path d="M20 4c0 6-16 10-16 16"/></svg></span></div><div><div class="innov-title">舌象特征指纹</div><div class="innov-desc">沉淀历史数据，生成用户专属特征分布指纹</div></div></div>
+            <div class="innovation-item"><div class="innov-icon green"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span></div><div><div class="innov-title">连续趋势追踪</div><div class="innov-desc">自动追踪舌象变化，异常特征智能提醒</div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="homeRecentCard" style="display:none">
+        <div class="card-title">最近舌诊记录</div>
+        <div id="homeRecentList"></div>
+      </div>
+    </div>
+
+    <!-- 页面2: AI 舌诊 -->
+    <div class="page" id="page-diagnose">
+      <div class="diagnose-layout">
+        <div class="upload-panel">
+          <div class="card-title">舌照上传</div>
+          <div class="upload-zone" id="uploadZone">
+            <div id="uploadPlaceholder"><div class="upload-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></div><p>拖拽图片到此处，或点击上传</p><p class="hint">支持 JPG / PNG · 自然光下拍摄效果更佳</p></div>
+            <img class="preview" id="previewImg" style="display:none" />
+          </div>
+          <div class="upload-actions" id="uploadActions">
+            <button class="btn-camera" onclick="openCamera()"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span> 拍照</button>
+            <button class="btn-gallery" onclick="openGallery()"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span> 选择文件</button>
+          </div>
+          <button class="btn-reselect" id="btnReselect" style="display:none" onclick="resetUpload()">重新选择图片</button>
+          <input type="file" id="cameraInput" accept="image/jpeg,image/png" capture="environment" style="display:none" />
+          <input type="file" id="galleryInput" accept="image/jpeg,image/png" style="display:none" />
+          <div class="camera-hint" id="cameraHint" style="display:none"></div>
+          <button class="btn-primary" id="btnAnalyze" disabled onclick="analyze()" style="width:100%;margin-top:16px;">开始 AI 分析</button>
+          <div class="loading-wrap" id="loadingBar"><div class="spinner"></div><div class="loading-text" id="loadingText">正在分析中...</div></div>
+          <div class="loading-steps" id="loadingSteps">
+            <div class="loading-step pending" id="stepUpload"><div class="ls-icon"></div>上传图片</div>
+            <div class="loading-step pending" id="stepSegment"><div class="ls-icon"></div>U-Net 舌体分割</div>
+            <div class="loading-step pending" id="stepClassify"><div class="ls-icon"></div>EfficientNet 特征分类</div>
+            <div class="loading-step pending" id="stepReport"><div class="ls-icon"></div>生成健康报告</div>
+          </div>
+          <div class="error-box" id="errorBox" style="display:none"></div>
+        </div>
+        <div class="results" id="results">
+          <div class="results-empty" id="resultsEmpty"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></div><p>上传舌照后，AI 分析结果将在此显示</p></div>
+          <div id="resultsContent" style="display:none">
+            <div class="card" style="margin-bottom:16px;">
+              <div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></span>舌象识别结果</div>
+              <div class="feature-grid">
+                <div class="feature-item"><span class="feature-label">舌色</span><div class="feature-row"><span class="feature-value" id="rColor">-</span><div class="conf-bar"><div class="conf-bar-fill" id="bColor"></div></div><span class="feature-conf" id="cColor"></span></div></div>
+                <div class="feature-item"><span class="feature-label">苔色</span><div class="feature-row"><span class="feature-value" id="rCoated">-</span><div class="conf-bar"><div class="conf-bar-fill" id="bCoated"></div></div><span class="feature-conf" id="cCoated"></span></div></div>
+                <div class="feature-item"><span class="feature-label">裂纹</span><div class="feature-row"><span class="feature-value" id="rCrack">-</span><div class="conf-bar"><div class="conf-bar-fill" id="bCrack"></div></div><span class="feature-conf" id="cCrack"></span></div></div>
+                <div class="feature-item"><span class="feature-label">齿痕</span><div class="feature-row"><span class="feature-value" id="rIndent">-</span><div class="conf-bar"><div class="conf-bar-fill" id="bIndent"></div></div><span class="feature-conf" id="cIndent"></span></div></div>
+              </div>
+              <div class="suggestion-box" id="suggestionBox">-</div>
+              <div id="rejectedBox" style="display:none;background:rgba(192,57,43,0.08);border:1px solid rgba(192,57,43,0.2);border-radius:var(--radius-xs);padding:10px 14px;margin-top:10px;color:var(--danger);font-size:13px"></div>
+              <div id="warningList" style="margin-top:10px"></div>
+            </div>
+            <div class="card" id="alertCard" style="display:none;margin-bottom:16px;"><div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span></span>健康提醒</div><div id="alertList"></div></div>
+            <div class="constitution-banner" id="constitutionBanner"><div class="cb-label">综合体质倾向</div><div class="cb-type" id="cbType">-</div><div class="cb-desc" id="cbDesc">-</div></div>
+            <div class="card" style="margin-bottom:16px;"><div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span></span>舌象特征分析</div><div class="analysis-grid" id="analysisGrid"></div></div>
+            <div class="card" style="margin-bottom:16px;">
+              <div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3V18h6v-1c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg></span></span>中医调理建议</div>
+              <div class="advice-item"><div class="adv-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M3 11h18a9 9 0 0 1-18 0z"/><line x1="3" y1="11" x2="21" y2="11"/></svg></span></div><div><div class="adv-title">饮食建议</div><div class="adv-text" id="dietAdvice">-</div></div></div>
+              <div class="advice-item"><div class="adv-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span></div><div><div class="adv-title">作息建议</div><div class="adv-text" id="lifestyleAdvice">-</div></div></div>
+              <div class="advice-item"><div class="adv-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span></div><div><div class="adv-title">复查建议</div><div class="adv-text" id="reviewAdvice">-</div></div></div>
+            </div>
+            <div class="card" id="gradcamCard" style="display:none;margin-bottom:16px;">
+              <div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2s4 4 4 9a4 4 0 1 1-8 0c0-2 1-4 4-9z"/></svg></span></span>AI 判断依据 (Grad-CAM)</div>
+              <div class="image-row"><div class="image-box"><p>舌体原图</p><img id="imgGradcamOriginal" /></div><div class="image-box"><p>Grad-CAM 热力图</p><img id="imgGradcam" /></div></div>
+              <div style="margin-top:12px;font-size:12px;color:var(--text-muted);line-height:1.6">热力图显示模型重点关注了舌体哪个区域，颜色越红表示该区域对诊断结果的贡献越大。</div>
+            </div>
+            <div class="card" style="margin-bottom:16px;">
+              <div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span></span>舌体分割对比</div>
+              <div class="image-row"><div class="image-box"><p>原始图片</p><img id="imgOriginal" /></div><div class="image-box"><p>舌体分割</p><img id="imgSegmented" /></div></div>
+            </div>
+            <div class="disclaimer">本结果仅基于舌象图像和规则推断，不作为医疗诊断依据。<br>如有健康问题，请咨询专业中医师。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 页面3: 历史趋势 -->
+    <div class="page" id="page-history">
+      <div class="page-member-bar">
+        <span class="pmb-label"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span> 当前成员</span>
+        <select class="pmb-select" id="historyMemberSelect" onchange="onPageMemberChange('historyMemberSelect')"></select>
+        <span class="pmb-info" id="historyMemberInfo">查看该成员的舌诊趋势与记录</span>
+      </div>
+      <div class="card" id="trendCard" style="display:none;margin-bottom:24px;">
+        <div class="card-title">舌象变化趋势</div>
+        <div class="trend-section"><div class="trend-label">舌色</div><div class="trend-chart" id="trendColor"></div></div>
+        <div class="trend-section"><div class="trend-label">苔色</div><div class="trend-chart" id="trendCoated"></div></div>
+        <div class="trend-section"><div class="trend-label">裂纹</div><div class="trend-chart" id="trendCrack"></div></div>
+        <div class="trend-section"><div class="trend-label">齿痕</div><div class="trend-chart" id="trendIndent"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">舌诊记录</div>
+        <div id="historyList"><div class="empty-state"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span></div><div class="empty-title">暂无舌诊记录</div><div class="empty-desc">开始您的第一次 AI 舌诊，系统将自动记录并追踪舌象变化趋势</div><button class="btn-primary" onclick="switchTab('diagnose')"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span> 开始舌诊</button></div></div>
+      </div>
+    </div>
+
+    <!-- 页面4: 知识库 -->
+    <div class="page" id="page-knowledge">
+      <div class="kb-search-bar"><input type="text" id="kbSearchInput" placeholder="搜索中医知识..." onkeydown="if(event.key==='Enter')kbSearch()" /><button onclick="kbSearch()">搜索</button></div>
+      <div class="kb-grid" id="kbList"><div class="kb-empty"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span></div><p>暂无知识文档</p><p style="font-size:12px;margin-top:4px">点击右下角 + 添加知识</p></div></div>
+      <button class="kb-fab" onclick="kbShowEditor()">+</button>
+    </div>
+
+    <!-- 页面5: 健康档案 -->
+    <div class="page" id="page-profile">
+      <div class="page-member-bar">
+        <span class="pmb-label"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span> 当前成员</span>
+        <select class="pmb-select" id="profileMemberSelect" onchange="onPageMemberChange('profileMemberSelect')"></select>
+        <span class="pmb-info" id="profileMemberInfo">查看该成员的健康档案与特征指纹</span>
+      </div>
+      <div class="profile-grid">
+        <div>
+          <div class="card" style="margin-bottom:24px;">
+            <div class="card-title">健康概览</div>
+            <div class="stats-row">
+              <div class="stat-item"><div class="stat-num" id="statCount">0</div><div class="stat-label">累计舌诊</div></div>
+              <div class="stat-item"><div class="stat-num" id="statLast">-</div><div class="stat-label">最近舌诊</div></div>
+              <div class="stat-item"><div class="stat-num" id="statConstitution">-</div><div class="stat-label">最近体质</div></div>
+            </div>
+          </div>
+          <div class="card" id="fingerprintCard" style="display:none;margin-bottom:24px;"><div class="card-title">舌象特征档案</div><div class="fp-id" id="fpId"></div><div class="fp-grid" id="fpGrid"></div></div>
+          <div class="card">
+            <div class="card-title">个人信息</div>
+            <div class="form-group"><label class="form-label">昵称</label><input type="text" class="form-input" id="nickname" placeholder="请输入昵称" maxlength="20" /></div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">年龄</label><input type="number" class="form-input" id="age" placeholder="年龄" min="1" max="150" /></div>
+              <div class="form-group"><label class="form-label">性别</label><div class="gender-options"><div class="gender-option" data-val="男" onclick="selectGender(this)">男</div><div class="gender-option" data-val="女" onclick="selectGender(this)">女</div></div></div>
+            </div>
+            <div class="form-group"><label class="form-label">主要健康关注点</label><input type="text" class="form-input" id="healthFocus" placeholder="如：脾胃调理、湿气重" /></div>
+            <button class="btn-primary" id="btnSave" onclick="saveProfile()">保存档案</button>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-title">家庭成员</div>
+            <div id="memberList"></div>
+            <button class="btn-secondary" style="margin-top:12px;width:100%;" onclick="openAddModal()">+ 添加家庭成员</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 页面6: AI 助手 -->
+    <div class="page" id="page-chat">
+      <div class="chat-page">
+        <div class="chat-header"><div class="ch-title"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg></span> AI 中医助手</div><div class="ch-status" id="llmStatus">未连接</div></div>
+        <div class="chat-messages" id="chatMessages">
+          <div class="chat-welcome">
+            <div class="cw-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></div>
+            <div class="cw-title">舌望家康 AI 助手</div>
+            <div class="cw-desc">我是您的中医舌诊智能助手，可以解读舌象分析结果、提供健康建议、查询中医知识。</div>
+            <div class="cw-hints">
+              <div class="cw-hint" onclick="sendQuickMsg('帮我解读一下舌诊结果')">帮我解读一下舌诊结果</div>
+              <div class="cw-hint" onclick="sendQuickMsg('我的体质适合吃什么？')">我的体质适合吃什么？</div>
+              <div class="cw-hint" onclick="sendQuickMsg('什么是湿热体质？')">什么是湿热体质？</div>
+              <div class="cw-hint" onclick="sendQuickMsg('如何改善齿痕舌？')">如何改善齿痕舌？</div>
+            </div>
+          </div>
+        </div>
+        <div class="chat-input-bar"><input type="text" id="chatInput" placeholder="输入您的问题..." onkeydown="if(event.key==='Enter')sendMessage()" /><button onclick="sendMessage()">发送</button></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <div class="modal-title" id="modalTitle">添加家庭成员</div>
+    <input type="hidden" id="editMemberId" />
+    <div class="form-group"><label class="form-label">姓名 / 昵称</label><input type="text" class="form-input" id="inputName" placeholder="如：爸爸、妈妈" maxlength="20" /></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">年龄</label><input type="number" class="form-input" id="inputAge" placeholder="年龄" min="1" max="150" /></div>
+      <div class="form-group"><label class="form-label">性别</label><div class="gender-options"><div class="gender-option" data-val="男" onclick="selectGenderModal(this)">男</div><div class="gender-option" data-val="女" onclick="selectGenderModal(this)">女</div></div></div>
+    </div>
+    <div class="form-group"><label class="form-label">健康关注点</label><input type="text" class="form-input" id="inputFocus" placeholder="如：脾胃调理" /></div>
+    <button class="btn-primary" onclick="saveMember()" style="width:100%;">保存</button>
+  </div>
+</div>
+
+<div class="detail-modal" id="detailModal" onclick="if(event.target===this)closeDetail()">
+  <div class="detail-content"><button class="modal-close" onclick="closeDetail()">&times;</button><div id="detailBody"></div></div>
+</div>
+
+<div class="kb-editor-overlay" id="kbEditorOverlay" onclick="if(event.target===this)kbCloseEditor()">
+  <div class="kb-editor">
+    <h3 id="kbEditorTitle">添加知识</h3>
+    <input type="hidden" id="kbEditId" />
+    <div class="form-group"><label class="form-label">标题</label><input type="text" class="form-input" id="kbInputTitle" placeholder="如：湿热体质调理指南" maxlength="100" /></div>
+    <div class="form-group"><label class="form-label">分类</label><input type="text" class="form-input" id="kbInputCategory" placeholder="如：体质、舌诊、饮食" maxlength="30" /></div>
+    <div class="form-group"><label class="form-label">内容</label><textarea id="kbInputContent" placeholder="输入知识内容..."></textarea></div>
+    <div class="form-group"><label class="form-label">标签（逗号分隔）</label><input type="text" class="form-input" id="kbInputTags" placeholder="如：湿热,脾胃,调理" maxlength="100" /></div>
+    <div class="btn-row"><button class="btn-cancel" onclick="kbCloseEditor()">取消</button><button class="btn-save" onclick="kbSaveDoc()">保存</button></div>
+  </div>
+</div>
+
+<!-- 摄像头引导框 -->
+<div class="camera-overlay" id="cameraOverlay">
+  <video id="cameraVideo" autoplay playsinline muted></video>
+  <canvas id="captureCanvas" style="display:none"></canvas>
+  <img class="camera-preview" id="cameraPreviewImg" style="display:none" />
+  <div class="guide-overlay" id="guideOverlay">
+    <svg class="guide-mask" id="guideMask" preserveAspectRatio="none">
+      <defs><mask id="tongueMask"><rect width="100%" height="100%" fill="white" /><path id="tonguePath" d="" fill="black" /></mask></defs>
+      <rect width="100%" height="100%" fill="rgba(0,0,0,0.4)" mask="url(#tongueMask)" />
+    </svg>
+    <div class="guide-text-top"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 12c0-4 4-7 8-7s8 3 8 7-4 7-8 7-8-3-8-7z"/><line x1="4" y1="12" x2="20" y2="12"/></svg></span> 请将舌头伸入框内</div>
+    <div class="guide-shape">
+      <svg class="outline" viewBox="0 0 200 280" preserveAspectRatio="none">
+        <path d="M100 4 C 152 4, 188 56, 188 140 C 188 212, 142 260, 100 274 C 58 260, 12 212, 12 140 C 12 56, 48 4, 100 4 Z" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2.5" stroke-dasharray="8 5" />
+      </svg>
+    </div>
+    <div class="guide-text-bottom">保持光线充足，避免阴影</div>
+  </div>
+  <div class="camera-controls" id="cameraControls">
+    <button class="btn-close-camera" onclick="closeCameraOverlay()"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+    <button class="btn-shutter" onclick="capturePhoto()"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span></button>
+    <button class="btn-switch-camera" onclick="switchCameraFacing()"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span></button>
+  </div>
+  <div class="camera-preview-actions" id="previewActions" style="display:none">
+    <button class="btn-retake" onclick="retakePhoto()">重新拍摄</button>
+    <button class="btn-use-photo" onclick="usePhoto()">使用这张</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+//  全局状态
+// ============================================================
+let selectedFile = null;
+let currentMemberId = 0;
+let selectedGender = '';
+let selectedGenderModal = '';
+let avatarColors = ['#BC3B2A','#c29a5b','#6b8e6b','#c08a2e','#9c8c7b','#5e7f9a'];
+
+var COLOR_MAP = { 'red':{'color':'#c0392b','label':'淡红'}, 'white':{'color':'#d8c8ae','label':'淡白'}, 'crimson':{'color':'#8e2b1e','label':'深红'} };
+var COATED_MAP = { 'white':{'color':'#ece5d8','label':'白苔'}, 'yellow':{'color':'#c9a24b','label':'黄苔'}, 'nocoated':{'color':'#9c8c7b','label':'无苔'} };
+var CRACK_MAP = { 'normal':{'color':'#6b8e6b','label':'无裂纹'}, 'crack':{'color':'#bc3b2a','label':'有裂纹'} };
+var INDENT_MAP = { 'normal':{'color':'#6b8e6b','label':'无齿痕'}, 'indentation':{'color':'#c29a5b','label':'有齿痕'} };
+
+var pageTitleMap = {
+  'home': '工作台 <span class="subtitle">Dashboard</span>',
+  'diagnose': 'AI 舌诊 <span class="subtitle">Diagnosis</span>',
+  'history': '趋势追踪 <span class="subtitle">History & Trends</span>',
+  'knowledge': '知识库 <span class="subtitle">Knowledge Base</span>',
+  'profile': '健康档案 <span class="subtitle">Profile</span>',
+  'chat': 'AI 助手 <span class="subtitle">AI Assistant</span>'
+};
+
+// ============================================================
+//  Tab 切换
+// ============================================================
+function switchTab(name) {
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelectorAll('.nav-item').forEach(function(t) { t.classList.remove('active'); });
+  var pageMap = { 'chat':'page-chat', 'home':'page-home', 'diagnose':'page-diagnose', 'history':'page-history', 'knowledge':'page-knowledge', 'profile':'page-profile' };
+  var page = document.getElementById(pageMap[name]);
+  if (page) page.classList.add('active');
+  var navItems = document.querySelectorAll('.sidebar-nav .nav-item');
+  var navIdx = { 'home':0, 'diagnose':1, 'chat':2, 'history':3, 'knowledge':4, 'profile':5 };
+  if (navItems[navIdx[name]]) navItems[navIdx[name]].classList.add('active');
+  document.getElementById('topbarTitle').innerHTML = '<button class="sidebar-toggle-btn" onclick="toggleSidebar()" title="折叠/展开侧边栏">☰</button>' + (pageTitleMap[name] || name);
+  if (name === 'home') { loadHomeRecent(); loadDashStats(); loadHealthGauge(); }
+  if (name === 'history') { syncPageMemberSelect('historyMemberSelect'); loadTrend(); loadHistory(); }
+  if (name === 'knowledge') kbLoadDocs();
+  if (name === 'profile') { syncPageMemberSelect('profileMemberSelect'); loadProfileInfo(); loadStats(); loadFingerprint(); loadMemberList(); }
+  if (name === 'chat') { initChat(); }
+  document.querySelector('.content-area').scrollTop = 0;
+}
+
+function toggleSidebar() {
+  document.querySelector('.app-layout').classList.toggle('sidebar-collapsed');
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.ctrlKey && e.key >= '1' && e.key <= '6') {
+    e.preventDefault();
+    var tabs = ['home', 'diagnose', 'chat', 'history', 'knowledge', 'profile'];
+    switchTab(tabs[parseInt(e.key) - 1]);
+  }
+});
+
+// ============================================================
+//  成员管理
+// ============================================================
+function loadMembersInto(selectId) {
+  return fetch('/api/v1/members').then(r => r.json()).then(resp => {
+    if (resp.code !== 0 || !resp.data) return;
+    var sel = document.getElementById(selectId);
+    if (!sel) return;
+    sel.innerHTML = '';
+    var ph = document.createElement('option');
+    ph.value = ''; ph.textContent = '请选择成员'; ph.disabled = true;
+    sel.appendChild(ph);
+    resp.data.forEach(function(m) {
+      var opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : '');
+      sel.appendChild(opt);
+    });
+    var saved = sessionStorage.getItem('currentMemberId');
+    var validIds = resp.data.map(function(m){ return String(m.id); });
+    if (saved && validIds.indexOf(saved) !== -1) {
+      currentMemberId = parseInt(saved);
+      sel.value = currentMemberId;
+    } else {
+      currentMemberId = 0;
+      sessionStorage.removeItem('currentMemberId');
+      sel.value = '';
+    }
+  });
+}
+
+function onMemberChange() {
+  currentMemberId = parseInt(document.getElementById('memberSelect').value) || 0;
+  sessionStorage.setItem('currentMemberId', currentMemberId);
+  syncPageMemberSelect('historyMemberSelect');
+  syncPageMemberSelect('profileMemberSelect');
+  loadAlertBadge();
+}
+
+function loadMemberList() {
+  fetch('/api/v1/members').then(r => r.json()).then(resp => {
+    if (resp.code !== 0 || !resp.data) return;
+    var list = document.getElementById('memberList');
+    list.innerHTML = '';
+    if (resp.data.length === 0) { list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted);font-size:13px">还没有家庭成员</div>'; return; }
+    resp.data.forEach(function(m, idx) {
+      var color = avatarColors[idx % avatarColors.length];
+      var initial = (m.name || '?').charAt(0);
+      var meta = [];
+      if (m.age) meta.push(m.age + '岁');
+      if (m.gender) meta.push(m.gender);
+      if (m.health_focus) meta.push(m.health_focus);
+      var actions = '<button class="btn-sm" onclick="editMember(' + m.id + ')">编辑</button>';
+      if (m.id !== 1) actions += '<button class="btn-sm danger" onclick="deleteMember(' + m.id + ')">删除</button>';
+      list.insertAdjacentHTML('beforeend',
+        '<div class="member-card"><div class="member-avatar" style="background:' + color + '">' + initial + '</div>' +
+        '<div style="flex:1"><div class="member-name">' + m.name + '</div><div class="member-meta">' + (meta.join(' · ') || '暂无信息') + ' · 舌诊 ' + (m.record_count||0) + ' 次</div></div>' +
+        '<div class="member-actions">' + actions + '</div></div>');
+    });
+  });
+}
+
+function openAddModal() {
+  document.getElementById('modalTitle').textContent = '添加家庭成员';
+  document.getElementById('editMemberId').value = '';
+  document.getElementById('inputName').value = '';
+  document.getElementById('inputAge').value = '';
+  document.getElementById('inputFocus').value = '';
+  selectedGenderModal = '';
+  document.querySelectorAll('#modalOverlay .gender-option').forEach(function(e) { e.classList.remove('selected'); });
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function editMember(id) {
+  fetch('/api/v1/profile?member_id=' + id).then(r => r.json()).then(resp => {
+    if (resp.code !== 0 || !resp.data) return;
+    var m = resp.data;
+    document.getElementById('modalTitle').textContent = '编辑成员';
+    document.getElementById('editMemberId').value = id;
+    document.getElementById('inputName').value = m.nickname || m.name || '';
+    document.getElementById('inputAge').value = m.age || '';
+    document.getElementById('inputFocus').value = m.health_focus || '';
+    selectedGenderModal = m.gender || '';
+    document.querySelectorAll('#modalOverlay .gender-option').forEach(function(e) { e.classList.toggle('selected', e.dataset.val === selectedGenderModal); });
+    document.getElementById('modalOverlay').classList.add('active');
+  });
+}
+
+function closeModal() { document.getElementById('modalOverlay').classList.remove('active'); }
+
+function selectGenderModal(el) {
+  document.querySelectorAll('#modalOverlay .gender-option').forEach(function(e) { e.classList.remove('selected'); });
+  el.classList.add('selected');
+  selectedGenderModal = el.dataset.val;
+}
+
+function saveMember() {
+  var name = document.getElementById('inputName').value.trim();
+  if (!name) { showToast('请输入姓名', true); return; }
+  var data = { name:name, nickname:name, age:parseInt(document.getElementById('inputAge').value)||null, gender:selectedGenderModal, health_focus:document.getElementById('inputFocus').value.trim() };
+  var editId = document.getElementById('editMemberId').value;
+  var url = editId ? '/api/v1/members/'+editId : '/api/v1/members';
+  var method = editId ? 'PUT' : 'POST';
+  fetch(url, { method:method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }).then(r => r.json()).then(resp => {
+    if (resp.code === 0) { closeModal(); showToast(editId?'已更新':'已添加'); loadMemberList(); loadAllMemberSelects(); }
+    else showToast(resp.message||'失败', true);
+  });
+}
+
+function deleteMember(id) {
+  if (!confirm('确定删除？该成员历史将归到默认成员。')) return;
+  fetch('/api/v1/members/'+id, { method:'DELETE' }).then(r => r.json()).then(resp => {
+    if (resp.code===0) { showToast('已删除'); loadMemberList(); loadAllMemberSelects(); } else showToast(resp.message||'失败',true);
+  });
+}
+
+function loadAllMemberSelects() { 
+  loadMembersInto('memberSelect'); 
+  syncPageMemberSelect('historyMemberSelect');
+  syncPageMemberSelect('profileMemberSelect');
+  loadAlertBadge();
+}
+
+function syncPageMemberSelect(selectId) {
+  var mainSel = document.getElementById('memberSelect');
+  var pageSel = document.getElementById(selectId);
+  if (!pageSel) return;
+  pageSel.innerHTML = '';
+  if (mainSel) {
+    Array.from(mainSel.options).forEach(function(opt) {
+      var newOpt = document.createElement('option');
+      newOpt.value = opt.value; newOpt.textContent = opt.textContent; newOpt.disabled = opt.disabled;
+      pageSel.appendChild(newOpt);
+    });
+    pageSel.value = mainSel.value;
+  }
+}
+
+function onPageMemberChange(selectId) {
+  var pageSel = document.getElementById(selectId);
+  if (!pageSel) return;
+  currentMemberId = parseInt(pageSel.value) || 0;
+  sessionStorage.setItem('currentMemberId', currentMemberId);
+  var mainSel = document.getElementById('memberSelect');
+  if (mainSel) mainSel.value = currentMemberId;
+  if (selectId === 'historyMemberSelect') { loadTrend(); loadHistory(); }
+  if (selectId === 'profileMemberSelect') { loadProfileInfo(); loadStats(); loadFingerprint(); }
+}
+
+// ============================================================
+//  文件上传 & 推理
+// ============================================================
+var uploadZone = document.getElementById('uploadZone');
+var cameraInput = document.getElementById('cameraInput');
+var galleryInput = document.getElementById('galleryInput');
+var previewImg = document.getElementById('previewImg');
+var uploadPlaceholder = document.getElementById('uploadPlaceholder');
+var uploadActions = document.getElementById('uploadActions');
+var btnReselect = document.getElementById('btnReselect');
+var btnAnalyze = document.getElementById('btnAnalyze');
+var loadingBar = document.getElementById('loadingBar');
+var loadingText = document.getElementById('loadingText');
+var errorBox = document.getElementById('errorBox');
+var results = document.getElementById('results');
+var cameraHint = document.getElementById('cameraHint');
+var cameraCheckTimer = null;
+
+cameraInput.addEventListener('change', function(e) {
+  if (cameraCheckTimer) { clearTimeout(cameraCheckTimer); cameraCheckTimer = null; }
+  if (cameraInput.files && cameraInput.files.length > 0) { cameraHint.style.display = 'none'; handleFile(cameraInput.files[0]); }
+});
+galleryInput.addEventListener('change', function(e) {
+  if (galleryInput.files && galleryInput.files.length > 0) handleFile(galleryInput.files[0]);
+});
+
+// ============================================================
+//  摄像头
+// ============================================================
+var cameraStream = null;
+var cameraFacing = 'environment';
+var capturedBlob = null;
+var cameraOverlay = document.getElementById('cameraOverlay');
+var cameraVideo = document.getElementById('cameraVideo');
+var captureCanvas = document.getElementById('captureCanvas');
+var cameraPreviewImg = document.getElementById('cameraPreviewImg');
+var guideOverlay = document.getElementById('guideOverlay');
+var cameraControls = document.getElementById('cameraControls');
+var previewActions = document.getElementById('previewActions');
+
+function openCamera() {
+  cameraHint.style.display = 'none'; capturedBlob = null;
+  var isSecure = (location.protocol === 'https:') || (location.hostname === 'localhost') || (location.hostname === '127.0.0.1');
+  if (!isSecure) {
+    cameraHint.innerHTML = '<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span> 当前为 HTTP 连接，无法显示实时摄像头引导框。请使用 HTTPS 或 localhost 访问，或直接使用「选择文件」上传照片。';
+    cameraHint.style.display = 'block'; fallbackToInputCapture(); return;
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) openCameraWithGuide();
+  else fallbackToInputCapture();
+}
+
+function openCameraWithGuide() {
+  var constraints = { video: { facingMode: cameraFacing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+  navigator.mediaDevices.getUserMedia(constraints).then(function(stream) {
+    cameraStream = stream; cameraVideo.srcObject = stream;
+    cameraVideo.style.display = 'block'; cameraPreviewImg.style.display = 'none';
+    guideOverlay.style.display = 'flex'; cameraControls.style.display = 'flex';
+    previewActions.style.display = 'none'; cameraOverlay.classList.add('active');
+    setTimeout(updateGuideMask, 50);
+  }).catch(function(err) { console.warn('getUserMedia 失败:', err.name, err.message); fallbackToInputCapture(); });
+}
+
+function fallbackToInputCapture() {
+  cameraHint.innerHTML = '<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span> 无法启动实时摄像头，已切换为系统相机模式。您也可以使用「选择文件」上传已有照片。';
+  cameraHint.style.display = 'block'; cameraInput.value = ''; cameraInput.click();
+  cameraCheckTimer = setTimeout(function() {
+    if (!cameraInput.files || cameraInput.files.length === 0) {
+      cameraHint.innerHTML = '<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span> 摄像头未能打开？请使用「选择文件」上传照片。'; cameraHint.style.display = 'block';
+    }
+  }, 3000);
+}
+
+function updateGuideMask() {
+  var shape = document.querySelector('.guide-shape');
+  var maskSvg = document.getElementById('guideMask');
+  var pathEl = document.getElementById('tonguePath');
+  if (!shape || !maskSvg || !pathEl) return;
+  var shapeRect = shape.getBoundingClientRect();
+  var overlay = document.getElementById('guideOverlay');
+  var overlayRect = overlay.getBoundingClientRect();
+  var sx = shapeRect.left - overlayRect.left; var sy = shapeRect.top - overlayRect.top;
+  var sw = shapeRect.width; var sh = shapeRect.height;
+  var scaleX = sw / 200; var scaleY = sh / 280;
+  var pts = [[100,4],[152,4],[188,56],[188,140],[188,212],[142,260],[100,274],[58,260],[12,212],[12,140],[12,56],[48,4],[100,4]];
+  var d = 'M' + (sx + pts[0][0]*scaleX) + ' ' + (sy + pts[0][1]*scaleY);
+  d += ' C ' + (sx + pts[1][0]*scaleX) + ' ' + (sy + pts[1][1]*scaleY) + ', ' + (sx + pts[2][0]*scaleX) + ' ' + (sy + pts[2][1]*scaleY) + ', ' + (sx + pts[3][0]*scaleX) + ' ' + (sy + pts[3][1]*scaleY);
+  d += ' C ' + (sx + pts[4][0]*scaleX) + ' ' + (sy + pts[4][1]*scaleY) + ', ' + (sx + pts[5][0]*scaleX) + ' ' + (sy + pts[5][1]*scaleY) + ', ' + (sx + pts[6][0]*scaleX) + ' ' + (sy + pts[6][1]*scaleY);
+  d += ' C ' + (sx + pts[7][0]*scaleX) + ' ' + (sy + pts[7][1]*scaleY) + ', ' + (sx + pts[8][0]*scaleX) + ' ' + (sy + pts[8][1]*scaleY) + ', ' + (sx + pts[9][0]*scaleX) + ' ' + (sy + pts[9][1]*scaleY);
+  d += ' C ' + (sx + pts[10][0]*scaleX) + ' ' + (sy + pts[10][1]*scaleY) + ', ' + (sx + pts[11][0]*scaleX) + ' ' + (sy + pts[11][1]*scaleY) + ', ' + (sx + pts[12][0]*scaleX) + ' ' + (sy + pts[12][1]*scaleY);
+  d += ' Z';
+  pathEl.setAttribute('d', d);
+  maskSvg.setAttribute('viewBox', '0 0 ' + overlayRect.width + ' ' + overlayRect.height);
+}
+
+function capturePhoto() {
+  if (!cameraStream) return;
+  var vw = cameraVideo.videoWidth; var vh = cameraVideo.videoHeight;
+  if (!vw || !vh) { showToast('摄像头画面尚未就绪，请稍候', true); return; }
+  captureCanvas.width = vw; captureCanvas.height = vh;
+  var ctx = captureCanvas.getContext('2d');
+  ctx.save(); ctx.scale(-1, 1); ctx.drawImage(cameraVideo, -vw, 0, vw, vh); ctx.restore();
+  capturedBlob = null;
+  cameraPreviewImg.src = captureCanvas.toDataURL('image/jpeg', 0.92);
+  cameraPreviewImg.style.display = 'block'; cameraVideo.style.display = 'none';
+  guideOverlay.style.display = 'none'; cameraControls.style.display = 'none';
+  previewActions.style.display = 'flex';
+  captureCanvas.toBlob(function(blob) {
+    capturedBlob = blob;
+    if (!blob) {
+      try {
+        var dataUrl = captureCanvas.toDataURL('image/jpeg', 0.92);
+        var base64 = dataUrl.split(',')[1]; var bin = atob(base64);
+        var arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        capturedBlob = new Blob([arr], { type: 'image/jpeg' });
+      } catch(e) { showToast('截图生成失败，请重新拍摄', true); }
+    }
+  }, 'image/jpeg', 0.92);
+}
+
+function retakePhoto() {
+  cameraPreviewImg.style.display = 'none'; cameraVideo.style.display = 'block';
+  guideOverlay.style.display = 'flex'; cameraControls.style.display = 'flex';
+  previewActions.style.display = 'none'; capturedBlob = null;
+  setTimeout(updateGuideMask, 50);
+}
+
+function usePhoto() {
+  if (!capturedBlob || capturedBlob.size === 0) {
+    showToast('图片正在生成中，请稍等1秒再试', true);
+    setTimeout(function() { if (!capturedBlob || capturedBlob.size === 0) { showToast('截图生成失败，请重新拍摄', true); retakePhoto(); }}, 1000);
+    return;
+  }
+  var file = new File([capturedBlob], 'camera_capture.jpg', { type: 'image/jpeg' });
+  if (!file.type || !file.size) { showToast('图片数据异常，请重新拍摄', true); retakePhoto(); return; }
+  closeCameraOverlay(); handleFile(file);
+}
+
+function closeCameraOverlay() {
+  cameraOverlay.classList.remove('active');
+  if (cameraStream) { cameraStream.getTracks().forEach(function(t) { t.stop(); }); cameraStream = null; }
+  cameraVideo.srcObject = null; capturedBlob = null; cameraPreviewImg.style.display = 'none';
+}
+
+function switchCameraFacing() {
+  cameraFacing = (cameraFacing === 'environment') ? 'user' : 'environment';
+  if (cameraStream) { cameraStream.getTracks().forEach(function(t) { t.stop(); }); cameraStream = null; }
+  openCameraWithGuide();
+}
+
+function openGallery() { cameraHint.style.display = 'none'; galleryInput.value = ''; galleryInput.click(); }
+
+function resetUpload() {
+  selectedFile = null; previewImg.style.display = 'none'; previewImg.src = '';
+  uploadPlaceholder.style.display = 'block'; uploadActions.style.display = 'flex';
+  btnReselect.style.display = 'none'; btnAnalyze.disabled = true;
+  results.classList.remove('active');
+  document.getElementById('resultsEmpty').style.display = 'block';
+  document.getElementById('resultsContent').style.display = 'none';
+  errorBox.style.display = 'none'; cameraHint.style.display = 'none';
+}
+
+window.addEventListener('resize', function() {
+  if (cameraOverlay.classList.contains('active') && guideOverlay.style.display !== 'none') updateGuideMask();
+});
+
+uploadZone.addEventListener('dragover', function(e) { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', function(e) { uploadZone.classList.remove('dragover'); });
+uploadZone.addEventListener('drop', function(e) { e.preventDefault(); uploadZone.classList.remove('dragover'); if (e.dataTransfer.files.length>0) handleFile(e.dataTransfer.files[0]); });
+uploadZone.addEventListener('click', function() { openGallery(); });
+
+function handleFile(file) {
+  if (!file.type.match(/image\/(jpeg|png|jpg)/)) { showError('仅支持 JPG / PNG 格式图片'); return; }
+  if (file.size > 10*1024*1024) { showError('文件过大，最大 10MB'); return; }
+  selectedFile = file; errorBox.style.display = 'none'; results.classList.remove('active');
+  document.getElementById('resultsEmpty').style.display = 'block';
+  document.getElementById('resultsContent').style.display = 'none';
+  cameraHint.style.display = 'none';
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    previewImg.src = e.target.result; previewImg.style.display = 'block';
+    uploadPlaceholder.style.display = 'none'; uploadActions.style.display = 'none'; btnReselect.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+  btnAnalyze.disabled = false;
+}
+
+function analyze() {
+  if (!selectedFile) return;
+  if (!currentMemberId) {
+    showToast('请先在顶栏选择成员，再进行诊断', true);
+    var ms = document.getElementById('memberSelect');
+    if (ms) { ms.style.outline = '2px solid var(--danger)'; setTimeout(function(){ ms.style.outline = ''; }, 1800); }
+    return;
+  }
+  btnAnalyze.disabled = true; loadingBar.classList.add('active');
+  loadingText.textContent = '正在上传图片...'; errorBox.style.display = 'none';
+  var loadingSteps = document.getElementById('loadingSteps');
+  loadingSteps.classList.add('active');
+  resetLoadingSteps();
+  setLoadingStep('stepUpload', 'active');
+  results.classList.remove('active');
+  document.getElementById('resultsEmpty').style.display = 'block';
+  document.getElementById('resultsContent').style.display = 'none';
+  var formData = new FormData();
+  formData.append('file', selectedFile);
+  formData.append('member_id', currentMemberId);
+  var xhr = new XMLHttpRequest();
+  xhr.upload.addEventListener('progress', function(e) {
+    if (e.lengthComputable) loadingText.textContent = '正在上传... ' + Math.round(e.loaded/e.total*100) + '%';
+  });
+  xhr.upload.addEventListener('load', function() {
+    setLoadingStep('stepUpload', 'done');
+    setLoadingStep('stepSegment', 'active');
+    loadingText.textContent = 'AI 正在分析舌象...';
+  });
+  xhr.addEventListener('load', function() {
+    setLoadingStep('stepSegment', 'done');
+    setLoadingStep('stepClassify', 'done');
+    setLoadingStep('stepReport', 'done');
+    loadingBar.classList.remove('active');
+    loadingSteps.classList.remove('active');
+    btnAnalyze.disabled = false;
+    if (xhr.status === 200 || xhr.status === 422 || xhr.status === 400 || xhr.status === 500) {
+      try { var resp = JSON.parse(xhr.responseText); if (resp.code === 0) showResults(resp.data); else showError(resp.message||'分析失败'); }
+      catch(e) { showError('解析响应失败'); }
+    } else { showError('请求失败 (HTTP '+xhr.status+')'); }
+  });
+  xhr.addEventListener('error', function() {
+    loadingBar.classList.remove('active'); loadingSteps.classList.remove('active'); btnAnalyze.disabled = false; showError('网络错误，请检查服务');
+  });
+  setTimeout(function() {
+    if (loadingBar.classList.contains('active')) {
+      if (document.getElementById('stepSegment').classList.contains('active')) {
+        setLoadingStep('stepSegment', 'done');
+        setLoadingStep('stepClassify', 'active');
+        loadingText.textContent = 'EfficientNet 正在分类...';
+      }
+    }
+  }, 2500);
+  setTimeout(function() {
+    if (loadingBar.classList.contains('active')) {
+      if (document.getElementById('stepClassify').classList.contains('active')) {
+        setLoadingStep('stepClassify', 'done');
+        setLoadingStep('stepReport', 'active');
+        loadingText.textContent = '正在生成健康报告...';
+      }
+    }
+  }, 4000);
+  xhr.open('POST', '/api/v1/tongue/analyze');
+  xhr.send(formData);
+}
+
+function resetLoadingSteps() {
+  ['stepUpload','stepSegment','stepClassify','stepReport'].forEach(function(id) {
+    var el = document.getElementById(id);
+    el.classList.remove('active','done');
+    el.classList.add('pending');
+  });
+}
+
+function setLoadingStep(id, state) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('pending','active','done');
+  el.classList.add(state);
+}
+
+function showResults(data) {
+  document.getElementById('resultsEmpty').style.display = 'none';
+  document.getElementById('resultsContent').style.display = 'block';
+  setFeature('Color', data.color); setFeature('Coated', data.coated); setFeature('Crack', data.crack); setFeature('Indent', data.indent);
+  document.getElementById('suggestionBox').textContent = data.suggestion || '暂无诊断建议';
+  var rejBox = document.getElementById('rejectedBox');
+  if (data.rejected) { rejBox.style.display = 'block'; rejBox.textContent = data.suggestion || '诊断置信度过低'; } else { rejBox.style.display = 'none'; }
+  var wl = document.getElementById('warningList'); wl.innerHTML = '';
+  if (data.warnings && data.warnings.length > 0) { data.warnings.forEach(function(w) { var d = document.createElement('div'); d.className='warning-item'; d.textContent=w; wl.appendChild(d); }); }
+  document.getElementById('imgOriginal').src = previewImg.src;
+  if (data.segmented_image) document.getElementById('imgSegmented').src = 'data:image/png;base64,' + data.segmented_image;
+  var gradcamCard = document.getElementById('gradcamCard');
+  if (data.gradcam_image) {
+    document.getElementById('imgGradcamOriginal').src = data.segmented_image ? ('data:image/png;base64,' + data.segmented_image) : previewImg.src;
+    document.getElementById('imgGradcam').src = 'data:image/png;base64,' + data.gradcam_image;
+    gradcamCard.style.display = 'block';
+  } else { gradcamCard.style.display = 'none'; }
+  var hr = data.health_report;
+  if (hr) {
+    document.getElementById('cbType').textContent = hr.constitution.type || '-';
+    document.getElementById('cbDesc').textContent = hr.constitution.description || '-';
+    renderAnalysisCards(hr);
+    document.getElementById('dietAdvice').textContent = hr.diet_advice || '-';
+    document.getElementById('lifestyleAdvice').textContent = hr.lifestyle_advice || '-';
+    document.getElementById('reviewAdvice').textContent = hr.review_advice || '-';
+  }
+  results.classList.add('active');
+  loadAlerts(); loadAllMemberSelects(); updateChatContext(data); loadHealthGauge();
+}
+
+function renderAnalysisCards(hr) {
+  var grid = document.getElementById('analysisGrid'); grid.innerHTML = '';
+  var cards = [ {icon:'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span>',data:hr.color_analysis,label:'舌色'}, {icon:'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg></span>',data:hr.coated_analysis,label:'苔色'}, {icon:'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/></svg></span>',data:hr.crack_analysis,label:'裂纹'}, {icon:'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C7 2 5 6 5 10c0 3 1 5 2 8 1 2 2 4 3 4s2-2 2-4 1-4 2-4 1 2 2 4 2 4 3 4c1 0 2-2 3-4 1-3 2-5 2-8 0-4-2-8-7-8z"/></svg></span>',data:hr.indent_analysis,label:'齿痕'} ];
+  cards.forEach(function(c) {
+    if (!c.data) return;
+    var sev = c.data.severity || 'unknown';
+    var tagText = {'normal':'正常','mild':'轻度异常','moderate':'中度异常','severe':'需关注','unknown':'未知'}[sev] || sev;
+    grid.insertAdjacentHTML('beforeend',
+      '<div class="analysis-card '+sev+'"><div class="ac-header"><span class="ac-icon">'+c.icon+'</span><span class="ac-title">'+c.label+' · '+(c.data.title||'-')+'</span><span class="ac-tag '+sev+'">'+tagText+'</span></div>' +
+      '<div class="ac-summary">'+(c.data.summary||'')+'</div><div class="ac-detail">'+(c.data.detail||'')+'</div></div>');
+  });
+}
+
+function setFeature(key, info) {
+  if (!info) return;
+  document.getElementById('r'+key).textContent = info.name;
+  document.getElementById('c'+key).textContent = Math.round(info.confidence*100)+'%';
+  var bar = document.getElementById('b'+key);
+  bar.style.width = (info.confidence*100)+'%';
+  bar.style.background = info.confidence >= 0.6 ? 'var(--success)' : 'var(--warning)';
+}
+
+function showError(msg) { errorBox.textContent = msg; errorBox.style.display = 'block'; }
+
+function loadAlerts() {
+  fetch('/api/v1/members/'+currentMemberId+'/alerts').then(r => r.json()).then(resp => {
+    var card = document.getElementById('alertCard');
+    var list = document.getElementById('alertList'); list.innerHTML = '';
+    if (resp.code === 0 && resp.data && resp.data.length > 0) {
+      var iconMap = {'warning':'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>','severe':'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>','info':'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>'};
+      resp.data.forEach(function(a) {
+        list.insertAdjacentHTML('beforeend',
+          '<div class="alert-box '+(a.level||'info')+'"><div class="alert-icon">'+(iconMap[a.level]||'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>')+'</div><div><div class="alert-title">'+a.title+'</div><div class="alert-text">'+a.message+'</div></div></div>');
+      });
+      card.style.display = 'block';
+    } else { card.style.display = 'none'; }
+  });
+}
+
+// ============================================================
+//  首页统计
+// ============================================================
+function loadDashStats() {
+  fetch('/api/v1/history?limit=999').then(r => r.json()).then(resp => {
+    if (resp.code === 0 && resp.data) {
+      var list = resp.data;
+      document.getElementById('dashStatCount').textContent = list.length;
+      if (list.length > 0) {
+        document.getElementById('dashStatLast').textContent = list[0].created_at ? list[0].created_at.substring(5,10) : '-';
+        document.getElementById('dashStatConstitution').textContent = list[0].constitution || '-';
+      }
+    }
+  });
+  fetch('/api/v1/members').then(r => r.json()).then(resp => {
+    if (resp.code === 0 && resp.data) document.getElementById('dashStatMembers').textContent = resp.data.length;
+  });
+}
+
+function loadHomeRecent() {
+  fetch('/api/v1/history?limit=5').then(r => r.json()).then(resp => {
+    var card = document.getElementById('homeRecentCard');
+    var list = document.getElementById('homeRecentList');
+    if (resp.code !== 0 || !resp.data || resp.data.length === 0) { card.style.display = 'none'; return; }
+    card.style.display = 'block'; list.innerHTML = '';
+    resp.data.forEach(function(item) {
+      var tags = [item.color_name, item.coated_name, item.crack_name, item.indent_name].filter(Boolean).join(' · ');
+      list.insertAdjacentHTML('beforeend',
+        '<div class="recent-item" onclick="switchTab(\'history\')">' +
+        (item.image_url ? '<img class="recent-thumb" src="'+item.image_url+'" onerror="this.style.display=\'none\'" />' : '<div class="recent-thumb"></div>') +
+        '<div class="recent-info"><div class="recent-date">'+item.created_at+'</div><div class="recent-tags">'+tags+'</div></div><div class="recent-arrow"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><polyline points="9 18 15 12 9 6"/></svg></span></div></div>');
+    });
+  });
+}
+
+function loadHealthGauge() {
+  fetch('/api/v1/history?limit=1').then(r => r.json()).then(resp => {
+    var section = document.getElementById('healthGaugeSection');
+    if (resp.code !== 0 || !resp.data || resp.data.length === 0) {
+      section.style.display = 'none'; return;
+    }
+    var latest = resp.data[0];
+    section.style.display = 'flex';
+    var score = 75;
+    var hasAbnormal = false;
+    var features = [];
+    if (latest.crack_raw && latest.crack_raw !== 'normal') { score -= 12; hasAbnormal = true; features.push('裂纹'); }
+    if (latest.indent_raw && latest.indent_raw !== 'normal') { score -= 8; hasAbnormal = true; features.push('齿痕'); }
+    if (latest.color_raw && latest.color_raw !== 'red') { score -= 8; hasAbnormal = true; features.push('舌色异常'); }
+    if (latest.coated_raw && latest.coated_raw === 'nocoated') { score -= 6; hasAbnormal = true; features.push('无苔'); }
+    else if (latest.coated_raw && latest.coated_raw !== 'white') { score -= 5; hasAbnormal = true; features.push('苔色异常'); }
+    score = Math.max(30, Math.min(100, score));
+    var statusText, statusColor, descText;
+    if (score >= 80) { statusText = '舌象良好'; statusColor = '#6b8e6b'; descText = '舌象特征基本正常，继续保持良好的生活习惯。'; }
+    else if (score >= 60) { statusText = '轻度偏颇'; statusColor = '#c08a2e'; descText = '舌象存在轻度异常，建议关注饮食与作息调理。'; }
+    else { statusText = '需要关注'; statusColor = '#c0392b'; descText = '舌象存在明显异常，建议进行专业中医咨询。'; }
+    var gaugeValue = document.getElementById('gaugeValue');
+    gaugeValue.textContent = score; gaugeValue.style.color = statusColor;
+    document.getElementById('gaugeStatus').textContent = statusText;
+    document.getElementById('gaugeStatus').style.color = statusColor;
+    document.getElementById('gaugeDesc').textContent = descText;
+    var gaugeFg = document.getElementById('gaugeFg');
+    var circumference = 2 * Math.PI * 52;
+    gaugeFg.setAttribute('stroke-dasharray', circumference);
+    gaugeFg.setAttribute('stroke-dashoffset', circumference * (1 - score / 100));
+    gaugeFg.setAttribute('stroke', statusColor);
+    var tagsEl = document.getElementById('gaugeTags');
+    tagsEl.innerHTML = '';
+    if (latest.constitution) {
+      var tag = document.createElement('span'); tag.className = 'gauge-tag';
+      tag.innerHTML = '<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19.2 2.5c1 1.5.5 7-4.5 11-2.3 1.8-5 2-7.5 6.5z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></svg></span> ' + latest.constitution; tagsEl.appendChild(tag);
+    }
+    if (features.length > 0) {
+      features.forEach(function(f) {
+        var tag = document.createElement('span'); tag.className = 'gauge-tag';
+        tag.style.color = 'var(--warning)'; tag.textContent = '⚠ ' + f; tagsEl.appendChild(tag);
+      });
+    } else {
+      var tag = document.createElement('span'); tag.className = 'gauge-tag';
+      tag.style.color = 'var(--success)'; tag.textContent = '✓ 各项正常'; tagsEl.appendChild(tag);
+    }
+  });
+}
+
+function loadAlertBadge() {
+  if (!currentMemberId) {
+    var badge = document.getElementById('historyBadge');
+    if (badge) badge.style.display = 'none';
+    return;
+  }
+  fetch('/api/v1/members/'+currentMemberId+'/alerts').then(r => r.json()).then(resp => {
+    var badge = document.getElementById('historyBadge');
+    if (!badge) return;
+    if (resp.code === 0 && resp.data && resp.data.length > 0) {
+      badge.textContent = resp.data.length;
+      badge.style.display = 'flex';
+    } else {
+      badge.style.display = 'none';
+    }
+  }).catch(function() {
+    var badge = document.getElementById('historyBadge');
+    if (badge) badge.style.display = 'none';
+  });
+}
+
+// ============================================================
+//  历史趋势
+// ============================================================
+function loadTrend() {
+  fetch('/api/v1/trend?limit=20&member_id='+currentMemberId).then(r => r.json()).then(resp => {
+    if (resp.code !== 0 || !resp.data || resp.data.length === 0) { document.getElementById('trendCard').style.display='none'; return; }
+    document.getElementById('trendCard').style.display = 'block';
+    renderTrend('trendColor', resp.data, 'color_raw', 'color_conf', COLOR_MAP);
+    renderTrend('trendCoated', resp.data, 'coated_raw', 'coated_conf', COATED_MAP);
+    renderTrend('trendCrack', resp.data, 'crack_raw', 'crack_conf', CRACK_MAP);
+    renderTrend('trendIndent', resp.data, 'indent_raw', 'indent_conf', INDENT_MAP);
+  });
+}
+
+function renderTrend(containerId, data, rawKey, confKey, map) {
+  var c = document.getElementById(containerId); c.innerHTML = '';
+  data.forEach(function(item) {
+    var raw = item[rawKey], conf = item[confKey]||0;
+    var info = map[raw] || {color:'#c8bba6',label:raw};
+    var date = item.created_at ? item.created_at.substring(5,10) : '';
+    var height = Math.max(10, conf*48);
+    c.insertAdjacentHTML('beforeend',
+      '<div class="trend-bar-group"><div class="trend-bar" style="height:'+height+'px;background:'+info.color+'" title="'+info.label+' '+Math.round(conf*100)+'%"></div>' +
+      '<div class="trend-bar-value">'+Math.round(conf*100)+'%</div><div class="trend-bar-date">'+date+'</div></div>');
+  });
+}
+
+function loadHistory() {
+  fetch('/api/v1/history?limit=50&member_id='+currentMemberId).then(r => r.json()).then(resp => {
+    var list = document.getElementById('historyList');
+    if (resp.code !== 0 || !resp.data || resp.data.length === 0) {
+      list.innerHTML = '<div class="empty-state"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span></div><p>暂无舌诊记录</p><a class="btn-link" onclick="switchTab(\'diagnose\')">去上传舌照</a></div>'; return;
+    }
+    list.innerHTML = '';
+    resp.data.forEach(function(item) {
+      var tags = '';
+      if (item.color_name) tags += '<span class="history-tag">'+item.color_name+'</span>';
+      if (item.coated_name) tags += '<span class="history-tag">'+item.coated_name+'</span>';
+      if (item.crack_name) tags += '<span class="history-tag">'+item.crack_name+'</span>';
+      if (item.indent_name) tags += '<span class="history-tag">'+item.indent_name+'</span>';
+      list.insertAdjacentHTML('beforeend',
+        '<div class="history-item" onclick="showDetail('+item.id+')">' +
+        (item.image_url ? '<img class="history-thumb" src="'+item.image_url+'" onerror="this.style.display=\'none\'" />' : '<div class="history-thumb"></div>') +
+        '<div class="history-info"><div class="history-date">'+item.created_at+'</div><div class="history-tags">'+tags+'</div><div class="history-constitution">'+(item.constitution?'体质：'+item.constitution:'')+'</div></div>' +
+        '<button class="history-delete" onclick="event.stopPropagation();deleteRecord('+item.id+')">删除</button></div>');
+    });
+  });
+}
+
+function showDetail(id) {
+  fetch('/api/v1/history/'+id).then(r => r.json()).then(resp => {
+    if (resp.code !== 0 || !resp.data) return;
+    var d = resp.data;
+    var tags = '';
+    ['color','coated','crack','indent'].forEach(function(dim) {
+      if (d[dim+'_name']) tags += '<span class="history-tag">'+d[dim+'_name']+' ('+Math.round(d[dim+'_conf']*100)+'%)</span>';
+    });
+    var html = '<div style="font-size:18px;font-weight:700;margin-bottom:12px">'+d.created_at+'</div>';
+    html += '<div class="history-tags" style="margin-bottom:12px">'+tags+'</div>';
+    if (d.constitution) html += '<div style="font-size:14px;margin-bottom:12px">体质倾向：<strong>'+d.constitution+'</strong></div>';
+    html += '<div class="suggestion-box">'+(d.suggestion||'暂无')+'</div>';
+    if (d.health_report && d.health_report.diet_advice) {
+      var hr = d.health_report;
+      if (hr.diet_advice) html += '<div style="margin-top:12px;font-size:13px;color:var(--text-secondary)"><strong><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M3 11h18a9 9 0 0 1-18 0z"/><line x1="3" y1="11" x2="21" y2="11"/></svg></span> 饮食建议：</strong>'+hr.diet_advice+'</div>';
+      if (hr.lifestyle_advice) html += '<div style="margin-top:8px;font-size:13px;color:var(--text-secondary)"><strong><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span> 作息建议：</strong>'+hr.lifestyle_advice+'</div>';
+      if (hr.review_advice) html += '<div style="margin-top:8px;font-size:13px;color:var(--text-secondary)"><strong><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span> 复查建议：</strong>'+hr.review_advice+'</div>';
+    }
+    html += '<div style="margin-top:16px;text-align:center;font-size:11px;color:var(--text-muted)">数据仅本地保存</div>';
+    document.getElementById('detailBody').innerHTML = html;
+    document.getElementById('detailModal').classList.add('active');
+  });
+}
+function closeDetail() { document.getElementById('detailModal').classList.remove('active'); }
+
+function deleteRecord(id) {
+  if (!confirm('确定删除？')) return;
+  fetch('/api/v1/history/'+id, { method:'DELETE' }).then(r => r.json()).then(resp => { if (resp.code===0) { loadHistory(); loadTrend(); } else alert('删除失败'); });
+}
+
+// ============================================================
+//  档案 & 指纹
+// ============================================================
+function loadProfileInfo() {
+  fetch('/api/v1/profile?member_id='+currentMemberId).then(r => r.json()).then(resp => {
+    if (resp.code === 0 && resp.data) {
+      var d = resp.data;
+      document.getElementById('nickname').value = d.nickname || d.name || '';
+      document.getElementById('age').value = d.age || '';
+      document.getElementById('healthFocus').value = d.health_focus || '';
+      selectedGender = d.gender || '';
+      document.querySelectorAll('#page-profile .gender-option').forEach(function(el) { el.classList.toggle('selected', el.dataset.val === selectedGender); });
+    }
+  });
+}
+
+function saveProfile() {
+  var data = { name: document.getElementById('nickname').value.trim()||'未命名', nickname: document.getElementById('nickname').value.trim(), age: parseInt(document.getElementById('age').value)||null, gender: selectedGender, health_focus: document.getElementById('healthFocus').value.trim() };
+  var btn = document.getElementById('btnSave'); btn.disabled = true; btn.textContent = '保存中...';
+  fetch('/api/v1/profile?member_id='+currentMemberId, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }).then(r => r.json()).then(resp => {
+    btn.disabled=false; btn.textContent='保存档案'; showToast(resp.code===0?'保存成功':'保存失败', resp.code!==0);
+  });
+}
+
+function loadStats() {
+  fetch('/api/v1/history?limit=999&member_id='+currentMemberId).then(r => r.json()).then(resp => {
+    if (resp.code === 0 && resp.data) {
+      var list = resp.data;
+      document.getElementById('statCount').textContent = list.length;
+      if (list.length > 0) {
+        document.getElementById('statLast').textContent = list[0].created_at ? list[0].created_at.substring(5,10) : '-';
+        document.getElementById('statConstitution').textContent = list[0].constitution || '-';
+      } else { document.getElementById('statLast').textContent = '-'; document.getElementById('statConstitution').textContent = '-'; }
+    }
+  });
+}
+
+function loadFingerprint() {
+  fetch('/api/v1/members/'+currentMemberId+'/fingerprint').then(r => r.json()).then(resp => {
+    var card = document.getElementById('fingerprintCard');
+    if (resp.code !== 0 || !resp.data || resp.data.total_records === 0) { card.style.display = 'none'; return; }
+    card.style.display = 'block';
+    var fp = resp.data;
+    document.getElementById('fpId').textContent = '指纹ID: ' + fp.fingerprint_id + '  |  基于最近 ' + fp.total_records + ' 次舌诊';
+    var grid = document.getElementById('fpGrid'); grid.innerHTML = '';
+    var labels = { color:'舌色', coated:'苔色', crack:'裂纹', indent:'齿痕' };
+    var colorMap = { 'red':'#c0392b','white':'#d8c8ae','crimson':'#8e2b1e','yellow':'#c9a24b','nocoated':'#9c8c7b','normal':'#6b8e6b','crack':'#bc3b2a','indentation':'#c29a5b' };
+    ['color','coated','crack','indent'].forEach(function(dim) {
+      var stat = fp.feature_distribution[dim]; if (!stat) return;
+      var distHtml = ''; var total = stat.total||1;
+      stat.distribution.forEach(function(d) { var pct = Math.round(d.count/total*100); distHtml += '<div class="fp-dist-segment" style="width:'+pct+'%;background:'+(colorMap[d.name]||'#c8bba6')+'"></div>'; });
+      var distLabels = stat.distribution.map(function(d) { return d.name+' '+d.count+'次'; }).join(' · ');
+      grid.insertAdjacentHTML('beforeend',
+        '<div class="fp-item"><div class="fp-item-label">'+labels[dim]+'</div><div class="fp-item-value">'+stat.dominant_name+'</div>' +
+        '<div class="fp-item-ratio">'+stat.dominant_count+'/'+stat.total+' ('+Math.round(stat.ratio*100)+'%)</div>' +
+        '<div class="fp-dist"><div class="fp-dist-bar">'+distHtml+'</div></div><div class="fp-dist-labels">'+distLabels+'</div></div>');
+    });
+  });
+}
+
+function selectGender(el) {
+  document.querySelectorAll('#page-profile .gender-option').forEach(function(e) { e.classList.remove('selected'); });
+  el.classList.add('selected'); selectedGender = el.dataset.val;
+}
+
+// ============================================================
+//  Toast
+// ============================================================
+function showToast(msg, isError) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = isError ? 'rgba(192,57,43,0.9)' : 'rgba(107,142,107,0.9)';
+  t.style.color = '#fff';
+  t.classList.add('active');
+  setTimeout(function() { t.classList.remove('active'); }, 2000);
+}
+
+// ============================================================
+//  AI 助手 — WebSocket
+// ============================================================
+var chatWs = null;
+var chatCtx = {};
+var lastDiagnosis = null;
+
+function initChat() {
+  if (chatWs && chatWs.readyState === WebSocket.OPEN) return;
+  try {
+    var proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    chatWs = new WebSocket(proto + '://' + location.host + '/api/v1/chat/ws');
+    chatWs.onopen = function() {
+      document.getElementById('llmStatus').textContent = '已连接';
+      document.getElementById('llmStatus').style.background = 'rgba(188,59,42,0.15)';
+      document.getElementById('llmStatus').style.color = 'var(--primary)';
+      document.getElementById('llmStatusBadge').textContent = 'AI 助手在线';
+      sendChatContext();
+    };
+    chatWs.onclose = function() {
+      document.getElementById('llmStatus').textContent = '未连接';
+      document.getElementById('llmStatus').style.background = 'var(--bg-input)';
+      document.getElementById('llmStatus').style.color = 'var(--text-secondary)';
+      document.getElementById('llmStatusBadge').textContent = 'AI 助手待机';
+      chatWs = null;
+    };
+    chatWs.onmessage = function(e) {
+      var data = JSON.parse(e.data);
+      if (data.type === 'start') addMsgBotStart();
+      else if (data.type === 'token') appendMsgBot(data.content);
+      else if (data.type === 'sources') addSourcesCard(data.data);
+      else if (data.type === 'done') finalizeMsgBot();
+      else if (data.type === 'error') appendMsgBot('[错误] ' + data.content);
+    };
+  } catch(ex) { console.error('WebSocket error:', ex); }
+}
+
+function sendChatContext() {
+  if (!chatWs || chatWs.readyState !== WebSocket.OPEN) return;
+  var ctx = {};
+  if (lastDiagnosis) ctx.diagnosis = lastDiagnosis;
+  if (currentMemberId) ctx.member = { id: currentMemberId };
+  chatCtx = ctx;
+  chatWs.send(JSON.stringify({ type: 'context', data: ctx }));
+}
+
+function updateChatContext(diagnosisData) { lastDiagnosis = diagnosisData; sendChatContext(); }
+
+function sendMessage() {
+  var input = document.getElementById('chatInput');
+  var msg = input.value.trim();
+  if (!msg) return;
+  if (!chatWs || chatWs.readyState !== WebSocket.OPEN) {
+    showToast('AI 助手未连接，正在重连...', true);
+    initChat();
+    setTimeout(function() { if (chatWs && chatWs.readyState === WebSocket.OPEN) sendMessage(); }, 1000);
+    return;
+  }
+  input.value = '';
+  addMsgUser(msg);
+  chatWs.send(JSON.stringify({ message: msg }));
+}
+
+function sendQuickMsg(msg) { document.getElementById('chatInput').value = msg; sendMessage(); }
+
+function addMsgUser(text) {
+  var div = document.createElement('div');
+  div.className = 'msg user'; div.textContent = text;
+  var container = document.getElementById('chatMessages');
+  removeWelcome(container); container.appendChild(div); container.scrollTop = container.scrollHeight;
+}
+
+var currentBotMsg = null;
+function addMsgBotStart() {
+  var container = document.getElementById('chatMessages');
+  removeWelcome(container);
+  currentBotMsg = document.createElement('div'); currentBotMsg.className = 'msg bot';
+  var cursor = document.createElement('span'); cursor.className = 'msg-cursor';
+  currentBotMsg.appendChild(cursor); container.appendChild(currentBotMsg);
+  container.scrollTop = container.scrollHeight;
+}
+
+function appendMsgBot(text) {
+  if (!currentBotMsg) return;
+  var cursor = currentBotMsg.querySelector('.msg-cursor');
+  if (cursor) cursor.remove();
+  currentBotMsg.textContent += text;
+  if (!currentBotMsg.querySelector('.msg-cursor')) {
+    var c = document.createElement('span'); c.className = 'msg-cursor'; currentBotMsg.appendChild(c);
+  }
+  var container = document.getElementById('chatMessages'); container.scrollTop = container.scrollHeight;
+}
+
+function finalizeMsgBot() {
+  if (!currentBotMsg) return;
+  var cursor = currentBotMsg.querySelector('.msg-cursor');
+  if (cursor) cursor.remove();
+  currentBotMsg = null;
+}
+
+function addSourcesCard(sources) {
+  var container = document.getElementById('chatMessages');
+  var wrap = document.createElement('div');
+  wrap.className = 'sources-wrap';
+
+  var header = document.createElement('div');
+  header.className = 'sources-header';
+  header.innerHTML = '<span><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span> 参考来源</span><span class="sources-count">' + sources.length + ' 篇文献</span>';
+  wrap.appendChild(header);
+
+  sources.forEach(function(s, idx) {
+    var card = document.createElement('div');
+    card.className = 'source-card';
+
+    var title = document.createElement('div');
+    title.className = 'source-title';
+    title.textContent = '《' + s.title + '》';
+    card.appendChild(title);
+
+    var summary = document.createElement('div');
+    summary.className = 'source-summary';
+    summary.innerHTML = '<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></span> ' + (s.summary || '');
+    card.appendChild(summary);
+
+    var meta = document.createElement('div');
+    meta.className = 'source-meta';
+    meta.textContent = '分类: ' + s.category + '  |  关键词: ' + s.keyword;
+    card.appendChild(meta);
+
+    var excerptWrap = document.createElement('div');
+    excerptWrap.className = 'source-excerpt-wrap';
+
+    var excerpt = document.createElement('div');
+    excerpt.className = 'source-excerpt collapsed';
+    excerpt.id = 'srcExcerpt_' + idx;
+    excerpt.textContent = s.excerpt;
+    excerptWrap.appendChild(excerpt);
+
+    if (s.excerpt.length > 100) {
+      var btn = document.createElement('button');
+      btn.className = 'source-expand-btn';
+      btn.textContent = '展开全文';
+      btn.onclick = function() {
+        if (excerpt.classList.contains('collapsed')) {
+          excerpt.classList.remove('collapsed');
+          btn.textContent = '收起';
+        } else {
+          excerpt.classList.add('collapsed');
+          btn.textContent = '展开全文';
+        }
+      };
+      excerptWrap.appendChild(btn);
+    }
+
+    card.appendChild(excerptWrap);
+    wrap.appendChild(card);
+  });
+
+  container.appendChild(wrap);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeWelcome(container) { var w = container.querySelector('.chat-welcome'); if (w) w.remove(); }
+
+// ============================================================
+//  知识库
+// ============================================================
+function kbLoadDocs() {
+  fetch('/api/v1/knowledge/docs').then(function(r) { return r.json(); }).then(function(resp) {
+    var list = document.getElementById('kbList');
+    if (resp.code !== 0 || !resp.data || resp.data.length === 0) {
+      list.innerHTML = '<div class="kb-empty"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span></div><p>暂无知识文档</p><p style="font-size:12px;margin-top:4px">点击右下角 + 添加知识</p></div>'; return;
+    }
+    list.innerHTML = '';
+    resp.data.forEach(function(doc) {
+      var preview = doc.content ? doc.content.substring(0, 120) : '';
+      if (doc.content && doc.content.length > 120) preview += '...';
+      list.insertAdjacentHTML('beforeend',
+        '<div class="kb-item" onclick="kbEditDoc(' + doc.id + ')"><div class="kb-item-title">' + escapeHtml(doc.title) + '</div>' +
+        '<div class="kb-item-meta">' + (doc.category ? '<span class="kb-item-cat">' + escapeHtml(doc.category) + '</span>' : '') +
+        '<span>' + (doc.created_at || '') + '</span>' + (doc.tags ? '<span>标签: ' + escapeHtml(doc.tags) + '</span>' : '') + '</div>' +
+        (preview ? '<div class="kb-item-preview">' + escapeHtml(preview) + '</div>' : '') + '</div>');
+    });
+  });
+}
+
+function kbSearch() {
+  var q = document.getElementById('kbSearchInput').value.trim();
+  if (!q) { kbLoadDocs(); return; }
+  fetch('/api/v1/knowledge/search?q=' + encodeURIComponent(q)).then(function(r) { return r.json(); }).then(function(resp) {
+    var list = document.getElementById('kbList');
+    if (resp.code !== 0 || !resp.data || resp.data.length === 0) {
+      list.innerHTML = '<div class="kb-empty"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></div><p>未找到相关文档</p></div>'; return;
+    }
+    list.innerHTML = '';
+    resp.data.forEach(function(doc) {
+      var preview = doc.content ? doc.content.substring(0, 120) : '';
+      if (doc.content && doc.content.length > 120) preview += '...';
+      list.insertAdjacentHTML('beforeend',
+        '<div class="kb-item" onclick="kbEditDoc(' + doc.id + ')"><div class="kb-item-title">' + escapeHtml(doc.title) + '</div>' +
+        '<div class="kb-item-meta">' + (doc.category ? '<span class="kb-item-cat">' + escapeHtml(doc.category) + '</span>' : '') +
+        '<span>' + (doc.created_at || '') + '</span></div>' +
+        (preview ? '<div class="kb-item-preview">' + escapeHtml(preview) + '</div>' : '') + '</div>');
+    });
+  });
+}
+
+function kbShowEditor() {
+  document.getElementById('kbEditorTitle').textContent = '添加知识';
+  document.getElementById('kbEditId').value = '';
+  document.getElementById('kbInputTitle').value = '';
+  document.getElementById('kbInputCategory').value = '';
+  document.getElementById('kbInputContent').value = '';
+  document.getElementById('kbInputTags').value = '';
+  document.getElementById('kbEditorOverlay').classList.add('active');
+}
+
+function kbEditDoc(id) {
+  fetch('/api/v1/knowledge/docs/' + id).then(function(r) { return r.json(); }).then(function(resp) {
+    if (resp.code !== 0 || !resp.data) return;
+    var d = resp.data;
+    document.getElementById('kbEditorTitle').textContent = '编辑知识';
+    document.getElementById('kbEditId').value = id;
+    document.getElementById('kbInputTitle').value = d.title || '';
+    document.getElementById('kbInputCategory').value = d.category || '';
+    document.getElementById('kbInputContent').value = d.content || '';
+    document.getElementById('kbInputTags').value = d.tags || '';
+    document.getElementById('kbEditorOverlay').classList.add('active');
+  });
+}
+
+function kbCloseEditor() { document.getElementById('kbEditorOverlay').classList.remove('active'); }
+
+function kbSaveDoc() {
+  var id = document.getElementById('kbEditId').value;
+  var title = document.getElementById('kbInputTitle').value.trim();
+  var content = document.getElementById('kbInputContent').value.trim();
+  if (!title) { showToast('请输入标题', true); return; }
+  if (!content) { showToast('请输入内容', true); return; }
+  var data = { title: title, content: content, category: document.getElementById('kbInputCategory').value.trim() || 'general', tags: document.getElementById('kbInputTags').value.trim() };
+  var url = id ? '/api/v1/knowledge/docs/' + id : '/api/v1/knowledge/docs';
+  var method = id ? 'PUT' : 'POST';
+  fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(function(r) { return r.json(); }).then(function(resp) {
+    if (resp.code === 0) { kbCloseEditor(); showToast(id ? '已更新' : '已添加'); kbLoadDocs(); }
+    else showToast(resp.message || '操作失败', true);
+  });
+}
+
+function escapeHtml(text) { if (!text) return ''; var div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
+
+// ============================================================
+//  初始化
+// ============================================================
+loadAllMemberSelects();
+loadHomeRecent();
+loadDashStats();
+loadHealthGauge();
+</script>
+</body>
+</html>

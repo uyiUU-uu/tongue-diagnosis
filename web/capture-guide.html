@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>舌象拍摄引导</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: #FAF8F5;
+    color: #3a2f2a;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+ }
+  .page {
+    width: 100%;
+    max-width: 430px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: #FAF8F5;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* ===== Header ===== */
+  .header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 14px 18px;
+    background: linear-gradient(135deg, #FFE8E0 0%, #FFF0EA 100%);
+    border-bottom: 1px solid #f3d9cd;
+  }
+  .header-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(255, 255, 255, 0.72);
+    border: none;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #E8734A;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.15s ease;
+  }
+  .header-btn:active { background: rgba(255, 255, 255, 0.95); }
+  .header-btn.back { left: 12px; width: 40px; height: 40px; padding: 0; }
+  .header-btn.skip { right: 12px; padding: 8px 14px; font-size: 14px; }
+  .header-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #6a3b2a;
+    letter-spacing: 1px;
+  }
+
+  /* ===== Camera preview ===== */
+  .preview {
+    position: relative;
+    width: calc(100% - 28px);
+    margin: 18px auto 0;
+    height: 60vh;
+    min-height: 360px;
+    max-height: 560px;
+    border-radius: 20px;
+    border: 3px solid #E8734A;
+    overflow: hidden;
+    background: #efe6df;
+    box-shadow: 0 6px 18px rgba(120, 80, 60, 0.12);
+  }
+  .preview-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .guide-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .corner-label {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(232, 115, 74, 0.92);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 999px;
+    z-index: 3;
+    box-shadow: 0 2px 8px rgba(232, 115, 74, 0.35);
+  }
+  .guide-label {
+    position: absolute;
+    right: 10px;
+    transform: translateY(-50%);
+    background: rgba(255, 255, 255, 0.88);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 7px;
+    z-index: 3;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  }
+  .guide-label.forehead { top: 20%; color: #9B7EC8; }
+  .guide-label.tongue { top: 60%; color: #E8734A; }
+  .guide-label.chin { top: 85%; color: #6BAF7B; }
+
+  /* ===== Bottom area ===== */
+  .bottom {
+    width: calc(100% - 28px);
+    margin: 18px auto 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .tips { display: flex; flex-direction: column; gap: 10px; }
+  .tip {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    background: #fff;
+    padding: 11px 13px;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(120, 80, 60, 0.07);
+  }
+  .tip .icon {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tip .icon.amber { background: #FBEED4; }
+  .tip .icon.coral { background: #FBE0D6; }
+  .tip .icon.sage { background: #DCEFE0; }
+  .tip .text { font-size: 13.5px; line-height: 1.55; color: #4a3b33; padding-top: 5px; }
+  .tip .text b { color: #3a2a20; font-weight: 700; }
+
+  .actions { display: flex; flex-direction: column; gap: 11px; margin-top: 4px; }
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 16px;
+    padding: 15px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    transition: transform 0.08s ease, box-shadow 0.15s ease;
+    letter-spacing: 1px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-capture {
+    background: linear-gradient(135deg, #E8734A 0%, #f08a5d 100%);
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(232, 115, 74, 0.38);
+  }
+  .btn-album {
+    background: #fff;
+    color: #E8734A;
+    border: 2px solid #E8734A;
+    box-shadow: 0 3px 10px rgba(232, 115, 74, 0.12);
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ===== Header ===== -->
+  <header class="header">
+    <button class="header-btn back" onclick="onBack()" aria-label="返回">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8734A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 18l-6-6 6-6"/>
+      </svg>
+    </button>
+    <div class="header-title">舌象拍摄引导</div>
+    <button class="header-btn skip" onclick="onSkip()">跳过引导</button>
+  </header>
+
+  <!-- ===== Camera preview ===== -->
+  <div class="preview">
+    <img class="preview-img" alt="拍摄示例" src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=一张清晰的正脸证件照风格照片，人物自然张嘴伸出舌头，白色背景&amp;image_size=portrait_4_3">
+    <svg class="guide-overlay" xmlns="http://www.w3.org/2000/svg">
+      <!-- 顶部水平虚线：额头 -->
+      <line x1="0%" y1="20%" x2="100%" y2="20%" stroke="#9B7EC8" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+      <!-- 中间水平虚线：嘴唇/舌头 -->
+      <line x1="0%" y1="60%" x2="100%" y2="60%" stroke="#E8734A" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+      <!-- 底部水平虚线：下巴 -->
+      <line x1="0%" y1="85%" x2="100%" y2="85%" stroke="#6BAF7B" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+      <!-- 舌头椭圆引导框 -->
+      <ellipse cx="50%" cy="68%" rx="40%" ry="25%" stroke="#E8734A" stroke-width="2" stroke-dasharray="6 4" fill="none" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <div class="corner-label">请对准虚线框伸出舌头</div>
+    <span class="guide-label forehead">额头</span>
+    <span class="guide-label tongue">舌头</span>
+    <span class="guide-label chin">下巴</span>
+  </div>
+
+  <!-- ===== Bottom area ===== -->
+  <div class="bottom">
+    <div class="tips">
+      <!-- ① 光线充足 -->
+      <div class="tip">
+        <div class="icon amber">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8A44A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4.2"/>
+            <line x1="12" y1="2" x2="12" y2="5"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+            <line x1="2" y1="12" x2="5" y2="12"/>
+            <line x1="19" y1="12" x2="22" y2="12"/>
+            <line x1="4.9" y1="4.9" x2="7" y2="7"/>
+            <line x1="17" y1="17" x2="19.1" y2="19.1"/>
+            <line x1="4.9" y1="19.1" x2="7" y2="17"/>
+            <line x1="17" y1="7" x2="19.1" y2="4.9"/>
+          </svg>
+        </div>
+        <div class="text"><b>光线充足：</b>自然光下正面拍摄，避免逆光</div>
+      </div>
+      <!-- ② 伸舌到位 -->
+      <div class="tip">
+        <div class="icon coral">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8734A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 10c0-2.2 2.2-4 5-4s5 1.8 5 4v3c0 3.3-2.2 6-5 6s-5-2.7-5-6z"/>
+            <path d="M12 6v13"/>
+          </svg>
+        </div>
+        <div class="text"><b>伸舌到位：</b>自然伸出舌头，对准椭圆引导框</div>
+      </div>
+      <!-- ③ 保持稳定 -->
+      <div class="tip">
+        <div class="icon sage">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6BAF7B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11"/>
+            <path d="M11 11V5.5a1.5 1.5 0 0 1 3 0V11"/>
+            <path d="M14 11V6.5a1.5 1.5 0 0 1 3 0v6c0 3.3-2.7 6-6 6H9c-1.7 0-3-1-3.8-2.5L3 13c-.6-1.2.8-2.3 1.8-1.5L8 13"/>
+          </svg>
+        </div>
+        <div class="text"><b>保持稳定：</b>拍照时保持手机稳定，避免模糊</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-capture" onclick="onCapture()">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/>
+          <circle cx="12" cy="13" r="3.5"/>
+        </svg>
+        拍照检测
+      </button>
+      <button class="btn btn-album" onclick="onAlbum()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8734A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+          <circle cx="8.5" cy="9.5" r="1.6"/>
+          <path d="M21 16l-5-5-7 7"/>
+        </svg>
+        从相册选择
+      </button>
+    </div>
+  </div>
+
+</div>
+<script>
+  function onBack()   { console.log('back');    }
+  function onSkip()   { console.log('skip');    }
+  function onCapture(){ console.log('capture'); }
+  function onAlbum()  { console.log('album');   }
+</script>
+</body>
+</html>

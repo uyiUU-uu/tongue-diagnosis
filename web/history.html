@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>历史记录 — 舌望家康</title>
+<style>
+  :root {
+    --primary: #e74c3c;
+    --primary-dark: #c0392b;
+    --bg: #f8f5f0;
+    --card: #ffffff;
+    --text: #2c3e50;
+    --text-light: #7f8c8d;
+    --border: #e8e4df;
+    --success: #27ae60;
+    --warning: #f39c12;
+    --danger: #e74c3c;
+    --shadow: 0 2px 12px rgba(0,0,0,0.06);
+    --radius: 14px;
+    --radius-sm: 10px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  .header {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color: #fff;
+    padding: 28px 24px 24px;
+    text-align: center;
+    box-shadow: 0 4px 20px rgba(231,76,60,0.2);
+  }
+  .header h1 { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+  .header .subtitle { font-size: 14px; opacity: 0.85; }
+  .nav-bar {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .nav-item {
+    display: inline-block;
+    padding: 6px 18px;
+    border-radius: 20px;
+    font-size: 14px;
+    color: rgba(255,255,255,0.7);
+    text-decoration: none;
+    transition: all 0.2s;
+  }
+  .nav-item:hover { color: #fff; background: rgba(255,255,255,0.15); }
+  .nav-item.active { color: #fff; background: rgba(255,255,255,0.25); }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+  }
+
+  .section-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 14px;
+    padding-left: 12px;
+    border-left: 3px solid var(--primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  /* ===== Trend Chart ===== */
+  .trend-section {
+    margin-bottom: 8px;
+  }
+  .trend-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .trend-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    min-height: 60px;
+    padding: 12px 8px;
+    background: #faf9f7;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .trend-bar-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 48px;
+    flex-shrink: 0;
+  }
+  .trend-bar {
+    width: 28px;
+    border-radius: 4px 4px 0 0;
+    min-height: 8px;
+    transition: height 0.4s ease;
+    position: relative;
+  }
+  .trend-bar-value {
+    font-size: 11px;
+    color: var(--text-light);
+    margin-top: 4px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .trend-bar-date {
+    font-size: 10px;
+    color: #bbb;
+    margin-top: 2px;
+  }
+
+  .trend-legend {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-light);
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  /* Member Selector */
+  .member-selector { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .ms-label { font-size: 13px; color: rgba(255,255,255,0.7); }
+  .ms-select {
+    padding: 4px 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.15); color: #fff; font-size: 13px; cursor: pointer; outline: none;
+  }
+  .ms-select option { color: #333; }
+
+  .empty-state {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--text-light);
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 15px; margin-bottom: 16px; }
+  .btn-link {
+    display: inline-block;
+    padding: 10px 28px;
+    border-radius: 24px;
+    background: var(--primary);
+    color: #fff;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  /* ===== History List ===== */
+  .history-item {
+    display: flex;
+    gap: 14px;
+    padding: 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    margin-bottom: 10px;
+    background: #fff;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .history-item:hover {
+    border-color: var(--primary);
+    box-shadow: 0 2px 8px rgba(231,76,60,0.1);
+  }
+  .history-thumb {
+    width: 72px;
+    height: 72px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+    background: #f5f5f5;
+  }
+  .history-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .history-date {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .history-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .history-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    background: #f0f0f0;
+    color: var(--text-light);
+  }
+  .history-constitution {
+    font-size: 12px;
+    color: var(--text-light);
+  }
+  .history-delete {
+    align-self: center;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text-light);
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .history-delete:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  /* ===== Detail Modal ===== */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 1000;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 20px;
+    overflow-y: auto;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-content {
+    background: #fff;
+    border-radius: var(--radius);
+    max-width: 700px;
+    width: 100%;
+    padding: 28px 24px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+  .modal-close {
+    float: right;
+    font-size: 22px;
+    color: var(--text-light);
+    cursor: pointer;
+    border: none;
+    background: none;
+    line-height: 1;
+  }
+  .modal-body { margin-top: 16px; }
+  .modal-images {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 540px) { .modal-images { grid-template-columns: 1fr; } }
+  .modal-images img {
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .modal-images p {
+    font-size: 12px;
+    color: var(--text-light);
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .modal-suggestion {
+    background: #fff5f3;
+    border: 1px solid #fde0db;
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 14px;
+    color: #5a3d3a;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    margin-bottom: 12px;
+  }
+  .modal-meta {
+    font-size: 13px;
+    color: var(--text-light);
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>舌望家康</h1>
+  <div class="subtitle">舌诊历史记录与趋势</div>
+  <div class="nav-bar">
+    <a href="/" class="nav-item">舌诊分析</a>
+    <a href="/family" class="nav-item">家庭档案</a>
+    <a href="/history" class="nav-item active">历史记录</a>
+  </div>
+  <div class="member-selector">
+    <span class="ms-label">当前成员：</span>
+    <select id="memberSelect" class="ms-select" onchange="onMemberChange()"></select>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Trend Section -->
+  <div class="card" id="trendCard" style="display:none">
+    <div class="section-title">📊 舌象变化趋势</div>
+
+    <div class="trend-section">
+      <div class="trend-label">舌色</div>
+      <div class="trend-chart" id="trendColor"></div>
+    </div>
+
+    <div class="trend-section">
+      <div class="trend-label">苔色</div>
+      <div class="trend-chart" id="trendCoated"></div>
+    </div>
+
+    <div class="trend-section">
+      <div class="trend-label">裂纹</div>
+      <div class="trend-chart" id="trendCrack"></div>
+    </div>
+
+    <div class="trend-section">
+      <div class="trend-label">齿痕</div>
+      <div class="trend-chart" id="trendIndent"></div>
+    </div>
+
+    <div class="trend-legend" id="trendLegend"></div>
+  </div>
+
+  <!-- History List -->
+  <div class="card">
+    <div class="section-title">📋 历史记录</div>
+    <div id="historyList">
+      <div class="empty-state">
+        <div class="icon">📝</div>
+        <p>暂无舌诊记录</p>
+        <a href="/" class="btn-link">去上传舌照</a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+let currentMemberId = 1;
+
+// ============================================================
+//  成员选择
+// ============================================================
+function loadMembers() {
+  return fetch('/api/v1/members')
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code !== 0 || !resp.data) return;
+      var sel = document.getElementById('memberSelect');
+      sel.innerHTML = '';
+      resp.data.forEach(function(m) {
+        var opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : '');
+        sel.appendChild(opt);
+      });
+      // 优先从 URL 参数读取 member_id（从 family.html 跳转时携带）
+      var urlMemberId = new URLSearchParams(location.search).get('member_id');
+      if (urlMemberId) {
+        currentMemberId = parseInt(urlMemberId) || 1;
+        sessionStorage.setItem('currentMemberId', currentMemberId);
+      } else {
+        var saved = sessionStorage.getItem('currentMemberId');
+        if (saved) { currentMemberId = parseInt(saved); }
+      }
+      sel.value = currentMemberId;
+    });
+}
+
+function onMemberChange() {
+  var sel = document.getElementById('memberSelect');
+  currentMemberId = parseInt(sel.value) || 1;
+  sessionStorage.setItem('currentMemberId', currentMemberId);
+  loadTrend();
+  loadHistory();
+}
+
+// ============================================================
+//  颜色映射
+// ============================================================
+var COLOR_MAP = {
+  'red':      { color: '#e74c3c', label: '淡红' },
+  'white':    { color: '#bdc3c7', label: '淡白' },
+  'crimson':  { color: '#8e1a0d', label: '深红' },
+};
+var COATED_MAP = {
+  'white':    { color: '#ecf0f1', label: '白苔' },
+  'yellow':   { color: '#f1c40f', label: '黄苔' },
+  'nocoated': { color: '#95a5a6', label: '无苔' },
+};
+var CRACK_MAP = {
+  'normal':   { color: '#27ae60', label: '无裂纹' },
+  'crack':    { color: '#e67e22', label: '有裂纹' },
+};
+var INDENT_MAP = {
+  'normal':      { color: '#27ae60', label: '无齿痕' },
+  'indentation': { color: '#3498db', label: '有齿痕' },
+};
+
+// ============================================================
+//  加载趋势
+// ============================================================
+function loadTrend() {
+  fetch('/api/v1/trend?limit=20&member_id=' + currentMemberId)
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code !== 0 || !resp.data || resp.data.length === 0) return;
+
+      document.getElementById('trendCard').style.display = 'block';
+
+      renderTrend('trendColor', resp.data, 'color_raw', 'color_conf', COLOR_MAP);
+      renderTrend('trendCoated', resp.data, 'coated_raw', 'coated_conf', COATED_MAP);
+      renderTrend('trendCrack', resp.data, 'crack_raw', 'crack_conf', CRACK_MAP);
+      renderTrend('trendIndent', resp.data, 'indent_raw', 'indent_conf', INDENT_MAP);
+
+      renderLegend();
+    });
+}
+
+function renderTrend(containerId, data, rawKey, confKey, map) {
+  var container = document.getElementById(containerId);
+  container.innerHTML = '';
+
+  data.forEach(function(item) {
+    var raw = item[rawKey];
+    var conf = item[confKey] || 0;
+    var info = map[raw] || { color: '#ccc', label: raw };
+    var date = item.created_at ? item.created_at.substring(5, 10) : '';
+
+    var height = Math.max(12, conf * 56);
+
+    var group = document.createElement('div');
+    group.className = 'trend-bar-group';
+    group.innerHTML =
+      '<div class="trend-bar" style="height:' + height + 'px;background:' + info.color + '" title="' + info.label + ' ' + Math.round(conf*100) + '%"></div>' +
+      '<div class="trend-bar-value">' + Math.round(conf*100) + '%</div>' +
+      '<div class="trend-bar-date">' + date + '</div>';
+    container.appendChild(group);
+  });
+}
+
+function renderLegend() {
+  var allMaps = [COLOR_MAP, COATED_MAP, CRACK_MAP, INDENT_MAP];
+  var seen = {};
+  var html = '';
+  allMaps.forEach(function(map) {
+    Object.keys(map).forEach(function(k) {
+      if (!seen[k]) {
+        seen[k] = true;
+        html += '<div class="legend-item"><div class="legend-dot" style="background:' + map[k].color + '"></div>' + map[k].label + '</div>';
+      }
+    });
+  });
+  document.getElementById('trendLegend').innerHTML = html;
+}
+
+// ============================================================
+//  加载历史列表
+// ============================================================
+function loadHistory() {
+  fetch('/api/v1/history?limit=50&member_id=' + currentMemberId)
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code !== 0 || !resp.data || resp.data.length === 0) return;
+
+      var list = document.getElementById('historyList');
+      list.innerHTML = '';
+
+      resp.data.forEach(function(item) {
+        var div = document.createElement('div');
+        div.className = 'history-item';
+        div.onclick = function(e) {
+          if (e.target.classList.contains('history-delete')) return;
+          showDetail(item.id);
+        };
+
+        var thumbSrc = item.image_url ? item.image_url : '';
+        var dateStr = item.created_at || '';
+        var tags = '';
+        if (item.color_name) tags += '<span class="history-tag">' + item.color_name + '</span>';
+        if (item.coated_name) tags += '<span class="history-tag">' + item.coated_name + '</span>';
+        if (item.crack_name) tags += '<span class="history-tag">' + item.crack_name + '</span>';
+        if (item.indent_name) tags += '<span class="history-tag">' + item.indent_name + '</span>';
+
+        div.innerHTML =
+          (thumbSrc ? '<img class="history-thumb" src="' + thumbSrc + '" onerror="this.style.display=\'none\'" />' : '<div class="history-thumb"></div>') +
+          '<div class="history-info">' +
+            '<div class="history-date">' + dateStr + '</div>' +
+            '<div class="history-tags">' + tags + '</div>' +
+            '<div class="history-constitution">' + (item.constitution ? '体质：' + item.constitution : '') + '</div>' +
+          '</div>' +
+          '<button class="history-delete" onclick="deleteRecord(' + item.id + ', event)">删除</button>';
+
+        list.appendChild(div);
+      });
+    });
+}
+
+// ============================================================
+//  详情弹窗
+// ============================================================
+function showDetail(id) {
+  fetch('/api/v1/history/' + id)
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code !== 0 || !resp.data) return;
+      var d = resp.data;
+
+      var tags = '';
+      if (d.color_name) tags += '<span class="history-tag">' + d.color_name + ' (' + Math.round(d.color_conf*100) + '%)</span>';
+      if (d.coated_name) tags += '<span class="history-tag">' + d.coated_name + ' (' + Math.round(d.coated_conf*100) + '%)</span>';
+      if (d.crack_name) tags += '<span class="history-tag">' + d.crack_name + ' (' + Math.round(d.crack_conf*100) + '%)</span>';
+      if (d.indent_name) tags += '<span class="history-tag">' + d.indent_name + ' (' + Math.round(d.indent_conf*100) + '%)</span>';
+
+      var html =
+        '<div class="history-date" style="font-size:18px;margin-bottom:12px">' + d.created_at + '</div>' +
+        '<div class="history-tags" style="margin-bottom:12px">' + tags + '</div>' +
+        (d.constitution ? '<div class="history-constitution" style="margin-bottom:12px;font-size:14px">体质倾向：<strong>' + d.constitution + '</strong></div>' : '') +
+        '<div class="modal-suggestion">' + (d.suggestion || '暂无诊断建议') + '</div>';
+
+      // 健康报告建议
+      if (d.health_report && d.health_report.diet_advice) {
+        var hr = d.health_report;
+        html += '<div style="margin-top:12px">';
+        if (hr.diet_advice) html += '<div class="modal-meta" style="margin-bottom:8px"><strong>🥗 饮食建议：</strong>' + hr.diet_advice + '</div>';
+        if (hr.lifestyle_advice) html += '<div class="modal-meta" style="margin-bottom:8px"><strong>🌙 作息建议：</strong>' + hr.lifestyle_advice + '</div>';
+        if (hr.review_advice) html += '<div class="modal-meta" style="margin-bottom:8px"><strong>📅 复查建议：</strong>' + hr.review_advice + '</div>';
+        html += '</div>';
+      }
+
+      html += '<div style="margin-top:16px;text-align:center;font-size:12px;color:#bbb">数据仅本地保存，不上传云端</div>';
+
+      document.getElementById('modalBody').innerHTML = html;
+      document.getElementById('modalOverlay').classList.add('active');
+    });
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+// ============================================================
+//  删除记录
+// ============================================================
+function deleteRecord(id, event) {
+  event.stopPropagation();
+  if (!confirm('确定删除这条记录吗？')) return;
+
+  fetch('/api/v1/history/' + id, { method: 'DELETE' })
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code === 0) {
+        loadHistory();
+        loadTrend();
+      } else {
+        alert('删除失败: ' + (resp.message || ''));
+      }
+    });
+}
+
+// ============================================================
+//  初始化
+// ============================================================
+loadMembers().then(function() {
+  loadTrend();
+  loadHistory();
+});
+</script>
+</body>
+</html>

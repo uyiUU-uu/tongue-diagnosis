@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>家庭档案 — 舌望家康</title>
+<style>
+  :root {
+    --primary: #e74c3c; --primary-dark: #c0392b;
+    --bg: #f8f5f0; --card: #ffffff;
+    --text: #2c3e50; --text-light: #7f8c8d;
+    --border: #e8e4df; --success: #27ae60; --danger: #e74c3c;
+    --shadow: 0 2px 12px rgba(0,0,0,0.06);
+    --radius: 14px; --radius-sm: 10px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.6;
+  }
+  .header {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color: #fff; padding: 28px 24px 24px; text-align: center;
+    box-shadow: 0 4px 20px rgba(231,76,60,0.2);
+  }
+  .header h1 { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+  .header .subtitle { font-size: 14px; opacity: 0.85; }
+  .nav-bar { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+  .nav-item {
+    display: inline-block; padding: 6px 18px; border-radius: 20px;
+    font-size: 14px; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;
+  }
+  .nav-item:hover { color: #fff; background: rgba(255,255,255,0.15); }
+  .nav-item.active { color: #fff; background: rgba(255,255,255,0.25); }
+
+  .container { max-width: 720px; margin: 0 auto; padding: 24px 20px 48px; }
+  .card {
+    background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 24px; margin-bottom: 20px;
+  }
+  .section-title {
+    font-size: 16px; font-weight: 600; margin-bottom: 16px;
+    padding-left: 12px; border-left: 3px solid var(--primary);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .btn-add {
+    padding: 6px 16px; border: none; border-radius: 8px;
+    background: var(--primary); color: #fff; font-size: 13px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn-add:hover { background: var(--primary-dark); }
+
+  /* Member Card */
+  .member-card {
+    display: flex; gap: 14px; padding: 16px;
+    border-radius: var(--radius-sm); border: 1px solid var(--border);
+    margin-bottom: 12px; background: #fff; transition: all 0.2s;
+    align-items: center;
+  }
+  .member-card:hover { border-color: var(--primary); box-shadow: 0 2px 8px rgba(231,76,60,0.1); }
+  .member-avatar {
+    width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: #fff;
+  }
+  .member-info { flex: 1; min-width: 0; }
+  .member-name { font-size: 16px; font-weight: 600; margin-bottom: 2px; }
+  .member-meta { font-size: 12px; color: var(--text-light); }
+  .member-stats { display: flex; gap: 12px; margin-top: 4px; }
+  .member-stat { font-size: 12px; color: var(--text-light); }
+  .member-stat strong { color: var(--primary); }
+  .member-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .btn-icon {
+    padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: #fff; color: var(--text-light); font-size: 12px; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-icon:hover { border-color: var(--primary); color: var(--primary); }
+  .btn-icon.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* Modal */
+  .modal-overlay {
+    display: none; position: fixed; top:0; left:0; right:0; bottom:0;
+    background: rgba(0,0,0,0.5); z-index: 1000;
+    justify-content: center; align-items: flex-start; padding: 40px 20px; overflow-y: auto;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-content {
+    background: #fff; border-radius: var(--radius); max-width: 480px; width: 100%;
+    padding: 28px 24px; box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+  .modal-close {
+    float: right; font-size: 22px; color: var(--text-light); cursor: pointer;
+    border: none; background: none; line-height: 1;
+  }
+  .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+  .form-input {
+    width: 100%; padding: 10px 14px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); font-size: 15px; background: #faf9f7;
+    font-family: inherit;
+  }
+  .form-input:focus { outline: none; border-color: var(--primary); background: #fff; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .gender-options { display: flex; gap: 8px; }
+  .gender-option {
+    flex: 1; padding: 8px; text-align: center; border: 1px solid var(--border);
+    border-radius: 8px; cursor: pointer; font-size: 14px; background: #faf9f7; transition: all 0.2s;
+  }
+  .gender-option.selected { border-color: var(--primary); background: rgba(231,76,60,0.05); color: var(--primary); font-weight: 600; }
+  .btn-modal-save {
+    display: block; width: 100%; padding: 12px; border: none; border-radius: 10px;
+    background: var(--primary); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px;
+  }
+  .btn-modal-save:hover { background: var(--primary-dark); }
+
+  .empty-state { text-align: center; padding: 32px 20px; color: var(--text-light); }
+  .empty-state .icon { font-size: 40px; margin-bottom: 8px; }
+
+  .toast {
+    display: none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    padding: 12px 28px; border-radius: 24px; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 999;
+  }
+  .toast.active { display: block; animation: fadeUp 0.3s; }
+  @keyframes fadeUp { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>舌望家康</h1>
+  <div class="subtitle">家庭成员档案管理</div>
+  <div class="nav-bar">
+    <a href="/" class="nav-item">舌诊分析</a>
+    <a href="/family" class="nav-item active">家庭档案</a>
+    <a href="/history" class="nav-item">历史记录</a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="card">
+    <div class="section-title">
+      <span>家庭成员</span>
+      <button class="btn-add" onclick="openAddModal()">+ 添加成员</button>
+    </div>
+    <div id="memberList"></div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <div class="modal-title" id="modalTitle">添加家庭成员</div>
+    <input type="hidden" id="editMemberId" />
+    <div class="form-group">
+      <label class="form-label">姓名 / 昵称</label>
+      <input type="text" class="form-input" id="inputName" placeholder="如：爸爸、妈妈、爷爷" maxlength="20" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">年龄</label>
+        <input type="number" class="form-input" id="inputAge" placeholder="年龄" min="1" max="150" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">性别</label>
+        <div class="gender-options">
+          <div class="gender-option" data-val="男" onclick="selectGender(this)">男</div>
+          <div class="gender-option" data-val="女" onclick="selectGender(this)">女</div>
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">健康关注点</label>
+      <input type="text" class="form-input" id="inputFocus" placeholder="如：脾胃调理、高血压" />
+    </div>
+    <button class="btn-modal-save" onclick="saveMember()">保存</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let selectedGender = '';
+let avatarColors = ['#e74c3c','#3498db','#27ae60','#f39c12','#9b59b6','#1abc9c','#e67e22','#34495e'];
+
+function loadMembers() {
+  fetch('/api/v1/members')
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code !== 0 || !resp.data) return;
+      var list = document.getElementById('memberList');
+      list.innerHTML = '';
+
+      if (resp.data.length === 0) {
+        list.innerHTML = '<div class="empty-state"><div class="icon">👨‍👩‍👧‍👦</div><p>还没有家庭成员，点击上方添加</p></div>';
+        return;
+      }
+
+      resp.data.forEach(function(m, idx) {
+        var color = avatarColors[idx % avatarColors.length];
+        var initial = (m.name || '?').charAt(0);
+        var meta = [];
+        if (m.age) meta.push(m.age + '岁');
+        if (m.gender) meta.push(m.gender);
+        if (m.health_focus) meta.push(m.health_focus);
+
+        var card = document.createElement('div');
+        card.className = 'member-card';
+        var actions = '';
+        actions += '<button class="btn-icon" onclick="location.href=\'/profile?member_id=' + m.id + '\'">档案</button>';
+        actions += '<button class="btn-icon" onclick="location.href=\'/history?member_id=' + m.id + '\'">历史</button>';
+        actions += '<button class="btn-icon" onclick="openEditModal(' + m.id + ')">编辑</button>';
+        if (m.id !== 1) {
+          actions += '<button class="btn-icon danger" onclick="deleteMember(' + m.id + ')">删除</button>';
+        }
+
+        card.innerHTML =
+          '<div class="member-avatar" style="background:' + color + '">' + initial + '</div>' +
+          '<div class="member-info">' +
+            '<div class="member-name">' + m.name + '</div>' +
+            '<div class="member-meta">' + (meta.join(' · ') || '暂无信息') + '</div>' +
+            '<div class="member-stats"><span class="member-stat">舌诊 <strong>' + (m.record_count || 0) + '</strong> 次</span></div>' +
+          '</div>' +
+          '<div class="member-actions">' + actions + '</div>';
+
+        list.appendChild(card);
+      });
+    });
+}
+
+function openAddModal() {
+  document.getElementById('modalTitle').textContent = '添加家庭成员';
+  document.getElementById('editMemberId').value = '';
+  document.getElementById('inputName').value = '';
+  document.getElementById('inputAge').value = '';
+  document.getElementById('inputFocus').value = '';
+  selectedGender = '';
+  document.querySelectorAll('.gender-option').forEach(function(e) { e.classList.remove('selected'); });
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function openEditModal(id) {
+  fetch('/api/v1/profile?member_id=' + id)
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code !== 0 || !resp.data) return;
+      var m = resp.data;
+      document.getElementById('modalTitle').textContent = '编辑成员信息';
+      document.getElementById('editMemberId').value = id;
+      document.getElementById('inputName').value = m.nickname || m.name || '';
+      document.getElementById('inputAge').value = m.age || '';
+      document.getElementById('inputFocus').value = m.health_focus || '';
+      selectedGender = m.gender || '';
+      document.querySelectorAll('.gender-option').forEach(function(e) {
+        e.classList.toggle('selected', e.dataset.val === selectedGender);
+      });
+      document.getElementById('modalOverlay').classList.add('active');
+    });
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+function selectGender(el) {
+  document.querySelectorAll('.gender-option').forEach(function(e) { e.classList.remove('selected'); });
+  el.classList.add('selected');
+  selectedGender = el.dataset.val;
+}
+
+function saveMember() {
+  var name = document.getElementById('inputName').value.trim();
+  if (!name) { showToast('请输入姓名', true); return; }
+
+  var data = {
+    name: name,
+    nickname: name,
+    age: parseInt(document.getElementById('inputAge').value) || null,
+    gender: selectedGender,
+    health_focus: document.getElementById('inputFocus').value.trim(),
+  };
+
+  var editId = document.getElementById('editMemberId').value;
+  var url, method;
+  if (editId) {
+    url = '/api/v1/members/' + editId;
+    method = 'PUT';
+  } else {
+    url = '/api/v1/members';
+    method = 'POST';
+  }
+
+  fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code === 0) {
+        closeModal();
+        showToast(editId ? '更新成功' : '添加成功');
+        loadMembers();
+      } else {
+        showToast(resp.message || '操作失败', true);
+      }
+    });
+}
+
+function deleteMember(id) {
+  if (!confirm('确定删除该成员吗？该成员的舌诊历史将归到默认成员名下。')) return;
+  fetch('/api/v1/members/' + id, { method: 'DELETE' })
+    .then(r => r.json())
+    .then(resp => {
+      if (resp.code === 0) { showToast('已删除'); loadMembers(); }
+      else { showToast(resp.message || '删除失败', true); }
+    });
+}
+
+function showToast(msg, isError) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = isError ? '#e74c3c' : '#27ae60';
+  t.style.color = '#fff';
+  t.classList.add('active');
+  setTimeout(function() { t.classList.remove('active'); }, 2000);
+}
+
+loadMembers();
+</script>
+</body>
+</html>

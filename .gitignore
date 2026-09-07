@@ -1,0 +1,55 @@
+﻿# ============================================================
+#  舌望家康 舌象诊断项目 — .gitignore
+#  策略：只提交「代码 + 文档 + 配置」，一切数据/权重/运行时产物不入库
+# ============================================================
+
+# --- 数据集 / 标注原始文件（体积 GB 级，按 docs/DATASET.md 自行获取）---
+data/
+datasets/
+
+# --- 模型权重（训练产物，从 README 说明的位置获取）---
+weights/
+runs/
+*.pt
+*.pth
+*.onnx
+*.npy
+*.ttf
+
+# --- 用户上传的图片（运行时产物）---
+uploads/
+
+# --- 数据库（隐私数据，存于本机，见 api/config.py data_root）---
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+
+# --- 环境 / 密钥 ---
+.env
+ollama_setup.bat
+
+# --- 日志 / 运行时 ---
+logs/
+*.log
+
+# --- IDE / 工作区私有 ---
+.idea/
+.vscode/
+.workbuddy/
+
+# --- 临时与开发残留 ---
+*.bak
+_diag.py
+inspect_models.py
+_test_parse.bat
+_t_lf.bat
+design-concept-home.jpg
+design-concept-results.jpg
