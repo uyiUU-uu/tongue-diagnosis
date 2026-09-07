@@ -128,7 +128,10 @@ def balance_task(project_root, task_name, task_config, target_ratio, target_coun
             augmented = augment_image(img)
 
             ext = os.path.splitext(src_name)[1]
-            new_name = "aug_{:06d}{}".format(random.randint(0, 999999), ext)
+            # 保留源图标识：'sx_0001.jpg' -> 'sx_0001__aug1.jpg'
+            # 供 train.py 的 group_split 按源图分组，防同源增强副本跨 train/val 泄漏
+            src_stem = os.path.splitext(src_name)[0]
+            new_name = "{}__aug{}{}".format(src_stem, i, ext)
             new_path = os.path.join(cls_dir, new_name)
             augmented.save(new_path, quality=95)
             generated += 1

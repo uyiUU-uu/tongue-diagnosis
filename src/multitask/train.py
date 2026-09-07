@@ -10,17 +10,73 @@ Phase 2.4: 多任务训练脚本
 import os
 import math
 import argparse
+import random
 import numpy as np
+from collections import defaultdict
 
 import torch
 import torch.optim as optim
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader, Subset
 from torch.utils.tensorboard import SummaryWriter
 
 from src.multitask.model import create_multitask_model
 from src.multitask.dataset import MultiTaskTongueDataset, TASK_CONFIGS
 from src.multitask.loss import MultiTaskLoss
 from src.utils.augment import mixup_data, cutmix_data, mixup_criterion
+
+
+def _source_key(fname):
+    """提取源图标识（用于按源图分组划分，防同源增强副本跨 train/val 泄漏）
+
+    命名约定:
+      'sx_0001__aug1.jpg'  → 'sx_0001'   （新格式：增强副本带源图前缀）
+      'sx_0001.jpg'        → 'sx_0001'   （原始图本身）
+      'aug_123456.jpg'     → None        （旧格式：无源图信息，无法归组）
+    """
+    stem = os.path.splitext(fname)[0]
+    if '__aug' in stem:
+        return stem.split('__aug')[0]
+    if stem.startswith('aug_'):
+        return None  # 旧格式增强副本，无法识别源图
+    return stem
+
+
+def group_split(dataset, val_ratio, seed):
+    """按「源图」分组划分 train/val（替代 random_split）
+
+    random_split 按文件随机划分，会让同一张源图的增强副本同时落进
+    train 和 val，导致验证集泄漏、准确率虚高。本函数保证：
+      - 同源图（原始图 + 其所有增强副本）整体只进 train 或 val 之一
+      - 旧格式 aug_ 副本（无法识别源图）一律归 train，保证 val 干净
+      - 验证集按「源图组」抽样，占比约等于 val_ratio
+    """
+    file_list = dataset.get_file_list()
+    groups = defaultdict(list)   # 源图 key -> [idx, ...]
+    legacy_train = []            # 旧格式 aug_ 副本（无法归组，全进 train）
+
+    for idx, fname in enumerate(file_list):
+        key = _source_key(fname)
+        if key is None:
+            legacy_train.append(idx)
+        else:
+            groups[key].append(idx)
+
+    keys = list(groups.keys())
+    rng = random.Random(seed)
+    rng.shuffle(keys)
+    n_val = max(1, int(len(keys) * val_ratio))
+    val_keys = set(keys[:n_val])
+
+    train_idx = list(legacy_train)
+    val_idx = []
+    for k in keys:
+        (val_idx if k in val_keys else train_idx).extend(groups[k])
+
+    print("Group split: {} source groups -> {} train-groups / {} val-groups | "
+          "{} train-samples / {} val-samples (legacy aug in train: {})".format(
+              len(keys), len(keys) - n_val, n_val,
+              len(train_idx), len(val_idx), len(legacy_train)))
+    return Subset(dataset, train_idx), Subset(dataset, val_idx)
 
 
 def evaluate(model, val_loader, device, task_names):
@@ -80,12 +136,8 @@ def train(args):
         print("ERROR: No data found. Please check data directories.")
         return
 
-    val_size = int(len(full_dataset) * args.val_ratio)
-    train_size = len(full_dataset) - val_size
-    train_dataset, val_dataset = random_split(
-        full_dataset, [train_size, val_size],
-        generator=torch.Generator().manual_seed(42)
-    )
+    # 按源图分组划分 train/val（防同源增强副本泄漏，见 group_split 说明）
+    train_dataset, val_dataset = group_split(full_dataset, args.val_ratio, seed=42)
 
     num_workers = args.num_workers if device.type == 'cuda' else 0
     pin_memory = device.type == 'cuda'

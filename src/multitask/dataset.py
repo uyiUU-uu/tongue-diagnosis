@@ -169,6 +169,10 @@ class MultiTaskTongueDataset(Dataset):
     def __len__(self):
         return len(self.file_list)
 
+    def get_file_list(self):
+        """返回全部样本文件名（供 train/val 按源图分组划分，防同源增强泄漏）"""
+        return self.file_list
+
     def __getitem__(self, idx):
         fname = self.file_list[idx]
         img_path = self.img_paths.get(fname, '')
