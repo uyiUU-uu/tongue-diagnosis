@@ -154,7 +154,7 @@ def train(args):
         collate_fn=full_dataset.collate_fn
     )
 
-    print("Train: {} | Val: {}".format(train_size, val_size))
+    print("Train: {} | Val: {}".format(len(train_dataset), len(val_dataset)))
 
     # 模型
     model = create_multitask_model(backbone_name=args.backbone).to(device)
