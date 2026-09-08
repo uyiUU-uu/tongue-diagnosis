@@ -79,6 +79,27 @@ def group_split(dataset, val_ratio, seed):
     return Subset(dataset, train_idx), Subset(dataset, val_idx)
 
 
+def _safe_torch_save(state, path, retries=4, delay=1.5):
+    """带重试的权重保存（保存失败不中断训练）
+
+    20MB 权重文件写入时可能被杀毒软件/系统索引短暂锁定，导致
+    'open file failed with error code 5'（Windows 访问被拒绝）。
+    原代码无容错，一次失败即崩溃退出、训练前功尽弃。
+    """
+    import time
+    for i in range(retries):
+        try:
+            torch.save(state, path)
+            return True
+        except (OSError, RuntimeError) as e:
+            if i == retries - 1:
+                print("  [warn] 权重保存失败（重试 {} 次后放弃）: {}".format(retries, path))
+                print("         {}".format(e))
+                return False
+            time.sleep(delay)
+    return False
+
+
 def evaluate(model, val_loader, device, task_names):
     """评估各任务准确率"""
     model.eval()
@@ -349,7 +370,7 @@ def train(args):
         if avg_acc > best_avg_acc:
             best_avg_acc = avg_acc
             no_improve_count = 0
-            torch.save({
+            _safe_torch_save({
                 'model_state_dict': model.state_dict(),
                 'epoch': epoch,
                 'best_acc': best_avg_acc,
@@ -364,14 +385,14 @@ def train(args):
 
         # 定期保存
         if (epoch + 1) % 10 == 0:
-            torch.save({
+            _safe_torch_save({
                 'model_state_dict': model.state_dict(),
                 'epoch': epoch,
                 'task_names': task_names,
             }, os.path.join(weights_dir, 'multitask_epoch_{}.pth'.format(epoch + 1)))
 
     # 保存最终模型
-    torch.save({
+    _safe_torch_save({
         'model_state_dict': model.state_dict(),
         'epoch': args.epochs,
         'task_names': task_names,
