@@ -11,6 +11,7 @@ GET  /api/v1/members/{id}/profile  读取成员档案
 PUT  /api/v1/members/{id}/profile  更新成员档案
 
 GET  /api/v1/history               历史记录列表（?member_id=）
+GET  /api/v1/history/stats         完整统计（?member_id=，不传则全家庭）
 GET  /api/v1/history/{id}          历史记录详情
 DELETE /api/v1/history/{id}        删除历史记录
 
@@ -19,11 +20,12 @@ GET  /api/v1/trend                 趋势数据（?member_id=）
 GET  /api/v1/members/{id}/fingerprint  舌象指纹
 GET  /api/v1/members/{id}/alerts       健康提醒
 """
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from typing import Optional
 
-from api.services import database
+from api.services import auth, database
 
 router = APIRouter()
 
@@ -33,17 +35,17 @@ router = APIRouter()
 # ============================================================
 
 class MemberCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=100)
     nickname: str = ""
-    age: Optional[int] = None
+    age: Optional[int] = Field(None, ge=0, le=130)
     gender: str = ""
     health_focus: str = ""
 
 
 class MemberUpdate(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(None, min_length=1, max_length=100)
     nickname: Optional[str] = None
-    age: Optional[int] = None
+    age: Optional[int] = Field(None, ge=0, le=130)
     gender: Optional[str] = None
     health_focus: Optional[str] = None
 
@@ -53,34 +55,34 @@ class MemberUpdate(BaseModel):
 # ============================================================
 
 @router.get("/api/v1/members")
-async def get_members():
-    """获取所有家庭成员"""
-    members = database.get_members()
+async def get_members(include_inactive: bool = False, user: dict = Depends(auth.get_current_user)):
+    """获取当前账号的成员；历史查阅可显式包含归档成员。"""
+    members = database.get_members(account_id=user["id"], include_inactive=include_inactive)
     return {"code": 0, "message": "ok", "data": members}
 
 
 @router.post("/api/v1/members")
-async def add_member(req: MemberCreate):
-    """添加家庭成员"""
+async def add_member(req: MemberCreate, user: dict = Depends(auth.get_current_user)):
+    """添加家庭成员（归属当前账号）"""
     member = database.add_member(
         name=req.name, nickname=req.nickname, age=req.age,
         gender=req.gender, health_focus=req.health_focus,
+        account_id=user["id"],
     )
     return {"code": 0, "message": "ok", "data": member}
 
 
 @router.put("/api/v1/members/{member_id}")
-async def update_member(member_id: int, req: MemberUpdate):
+async def update_member(member_id: int, req: MemberUpdate, user: dict = Depends(auth.get_current_user)):
     """更新成员信息"""
+    auth.verify_member_access(member_id, user)
     existing = database.get_member(member_id)
-    if not existing:
-        return {"code": 404, "message": "成员不存在", "data": None}
 
     member = database.update_member(
         member_id=member_id,
         name=req.name if req.name is not None else existing["name"],
         nickname=req.nickname if req.nickname is not None else existing.get("nickname", ""),
-        age=req.age if req.age is not None else existing.get("age"),
+        age=req.age if "age" in req.model_fields_set else existing.get("age"),
         gender=req.gender if req.gender is not None else existing.get("gender", ""),
         health_focus=req.health_focus if req.health_focus is not None else existing.get("health_focus", ""),
     )
@@ -88,13 +90,14 @@ async def update_member(member_id: int, req: MemberUpdate):
 
 
 @router.delete("/api/v1/members/{member_id}")
-async def delete_member(member_id: int):
-    """删除家庭成员（不允许删除默认成员 id=1）"""
+async def delete_member(member_id: int, user: dict = Depends(auth.get_current_user)):
+    """归档家庭成员，保留历史归属（不允许归档默认成员 id=1）。"""
     if member_id == 1:
-        return {"code": 400, "message": "默认成员不可删除", "data": None}
+        return JSONResponse(status_code=400, content={"code": 400, "message": "默认成员不可删除", "data": None})
+    auth.verify_member_access(member_id, user)
     success = database.delete_member(member_id)
     if not success:
-        return {"code": 404, "message": "成员不存在", "data": None}
+        return JSONResponse(status_code=404, content={"code": 404, "message": "成员不存在", "data": None})
     return {"code": 0, "message": "ok", "data": None}
 
 
@@ -103,8 +106,9 @@ async def delete_member(member_id: int):
 # ============================================================
 
 @router.get("/api/v1/profile")
-async def get_profile(member_id: int = 1):
+async def get_profile(member_id: int = 1, user: dict = Depends(auth.get_current_user)):
     """读取成员档案"""
+    auth.verify_member_access(member_id, user)
     member = database.get_member(member_id)
     if not member:
         return {"code": 404, "message": "成员不存在", "data": None}
@@ -112,8 +116,9 @@ async def get_profile(member_id: int = 1):
 
 
 @router.put("/api/v1/profile")
-async def update_profile(req: MemberCreate, member_id: int = 1):
+async def update_profile(req: MemberCreate, member_id: int = 1, user: dict = Depends(auth.get_current_user)):
     """更新成员档案"""
+    auth.verify_member_access(member_id, user)
     member = database.update_member(
         member_id=member_id,
         name=req.name, nickname=req.nickname, age=req.age,
@@ -129,27 +134,55 @@ async def update_profile(req: MemberCreate, member_id: int = 1):
 # ============================================================
 
 @router.get("/api/v1/history")
-async def get_history(limit: int = 50, member_id: int = None):
-    """获取历史记录列表，可按成员筛选"""
-    records = database.get_history_list(limit=limit, member_id=member_id)
+async def get_history(limit: int = Query(50, ge=1, le=500), member_id: int = Query(None, ge=1), user: dict = Depends(auth.get_current_user)):
+    """获取历史记录列表（仅当前账号数据），可按成员筛选"""
+    if member_id:
+        auth.verify_member_access(member_id, user, allow_inactive=True)
+        records = database.get_history_list(limit=limit, member_id=member_id)
+    else:
+        records = database.get_history_list(limit=limit, member_ids=auth.get_account_member_ids(user, include_inactive=True))
     return {"code": 0, "message": "ok", "data": records}
 
 
+@router.get("/api/v1/history/stats")
+async def get_history_stats(member_id: int = Query(None, ge=1), user: dict = Depends(auth.get_current_user)):
+    """Return unpaginated statistics for one member or the current account.
+
+    Account totals include archived members so archiving does not erase an
+    existing family's count. Member-scoped statistics follow history access.
+    """
+    if member_id is not None:
+        auth.verify_member_access(member_id, user, allow_inactive=True)
+        stats = database.get_history_stats(member_id=member_id)
+        scope = "member"
+    else:
+        stats = database.get_history_stats(
+            member_ids=auth.get_account_member_ids(user, include_inactive=True))
+        scope = "account"
+    return {"code": 0, "message": "ok", "data": {
+        **stats, "scope": scope, "member_id": member_id,
+        "includes_archived_members": scope == "account",
+    }}
+
+
 @router.get("/api/v1/history/{history_id}")
-async def get_history_detail(history_id: int):
+async def get_history_detail(history_id: int, user: dict = Depends(auth.get_current_user)):
     """获取单条历史记录详情"""
     record = database.get_history_detail(history_id)
     if not record:
-        return {"code": 404, "message": "记录不存在", "data": None}
+        return JSONResponse(status_code=404, content={"code": 404, "message": "记录不存在", "data": None})
+    auth.verify_member_access(record["member_id"], user, allow_inactive=True)
     return {"code": 0, "message": "ok", "data": record}
 
 
 @router.delete("/api/v1/history/{history_id}")
-async def delete_history(history_id: int):
+async def delete_history(history_id: int, user: dict = Depends(auth.get_current_user)):
     """删除一条历史记录"""
-    success = database.delete_history(history_id)
-    if not success:
-        return {"code": 404, "message": "记录不存在", "data": None}
+    record = database.get_history_detail(history_id)
+    if not record:
+        return JSONResponse(status_code=404, content={"code": 404, "message": "记录不存在", "data": None})
+    auth.verify_member_access(record["member_id"], user, allow_inactive=True)
+    database.delete_history(history_id)
     return {"code": 0, "message": "ok", "data": None}
 
 
@@ -158,24 +191,24 @@ async def delete_history(history_id: int):
 # ============================================================
 
 @router.get("/api/v1/trend")
-async def get_trend(limit: int = 20, member_id: int = None):
-    """获取趋势数据，可按成员筛选"""
-    records = database.get_trend(limit=limit, member_id=member_id)
+async def get_trend(limit: int = Query(20, ge=1, le=500), member_id: int = Query(None, ge=1), user: dict = Depends(auth.get_current_user)):
+    """获取趋势数据（仅当前账号数据），可按成员筛选"""
+    if member_id:
+        auth.verify_member_access(member_id, user, allow_inactive=True)
+        records = database.get_trend(limit=limit, member_id=member_id)
+    else:
+        records = database.get_trend(limit=limit, member_ids=auth.get_account_member_ids(user, include_inactive=True))
     return {"code": 0, "message": "ok", "data": records}
 
 
 @router.get("/api/v1/trend/evolution")
-async def get_trend_evolution(member_id: int = None):
-    """舌象演化轨迹分析 + EWMA 趋势预测（创新点）
-
-    基于历史记录做纵向分析：
-    1. evolution_trace: 每次诊断的 4 维特征序列
-    2. transitions: 特征状态转移统计
-    3. ewma_forecast: EWMA(alpha=0.5) 预测下一周期特征走向
-    4. stability_score: 舌象稳定度评分（100 分制）
-    5. key_insights: 规则生成的关键洞察文案
-    """
-    records = database.get_trend(limit=30, member_id=member_id)
+async def get_trend_evolution(member_id: int = Query(None, ge=1), user: dict = Depends(auth.get_current_user)):
+    """舌象演化轨迹分析 + EWMA 趋势预测（创新点，仅当前账号数据）"""
+    if member_id:
+        auth.verify_member_access(member_id, user, allow_inactive=True)
+        records = database.get_trend(limit=30, member_id=member_id)
+    else:
+        records = database.get_trend(limit=30, member_ids=auth.get_account_member_ids(user, include_inactive=True))
 
     FEAT_NUM = {
         'color': {'white': 0, 'red': 1, 'crimson': 2},
@@ -296,8 +329,9 @@ async def get_trend_evolution(member_id: int = None):
 # ============================================================
 
 @router.get("/api/v1/members/{member_id}/fingerprint")
-async def get_fingerprint(member_id: int):
+async def get_fingerprint(member_id: int, user: dict = Depends(auth.get_current_user)):
     """获取成员的舌象特征档案（舌象指纹）"""
+    auth.verify_member_access(member_id, user)
     fp = database.get_fingerprint(member_id)
     return {"code": 0, "message": "ok", "data": fp}
 
@@ -307,7 +341,8 @@ async def get_fingerprint(member_id: int):
 # ============================================================
 
 @router.get("/api/v1/members/{member_id}/alerts")
-async def get_alerts(member_id: int):
+async def get_alerts(member_id: int, user: dict = Depends(auth.get_current_user)):
     """获取成员的健康提醒"""
+    auth.verify_member_access(member_id, user)
     alerts = database.get_alerts(member_id)
     return {"code": 0, "message": "ok", "data": alerts}

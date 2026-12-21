@@ -1,0 +1,43 @@
+# Docker 构建上下文排除
+.git/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# 数据与日志（运行时挂卷生成）
+local_data/
+logs/
+backup/
+.env
+*.db
+
+# 训练产物（镜像只带推理权重 weights/）
+weights_backup_*/
+runs/
+*.pth.tar
+outputs/
+output/
+data/
+datasets/
+artifacts/
+
+# 仅分发当前在线推理的三个权重，排除训练检查点和预训练主干。
+weights/*
+!weights/segmentation/
+weights/segmentation/*
+!weights/segmentation/best_unet.pth
+!weights/multitask/
+weights/multitask/*
+!weights/multitask/best_multitask.pth
+!weights/detection/
+weights/detection/*
+!weights/detection/best_detect.pt
+
+# 文档与杂物
+*.bak
+*.md
+!README.md
+_pid.txt
+.claude/
+node_modules/

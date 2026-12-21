@@ -9,14 +9,16 @@ conn_ctx 事务与回滚 / 异常判定 / 模型版本记录。
 import pytest
 
 import api.services.database as db
+import api.services.db.connection as _conn
 
 
 @pytest.fixture(autouse=True)
 def tmp_db(tmp_path, monkeypatch):
     """每个测试使用独立的临时数据库"""
     db_file = tmp_path / "test_tongue.db"
-    monkeypatch.setattr(db, "DB_PATH", db_file)
-    monkeypatch.setattr(db, "_schema_ready", False)  # 强制重建 schema
+    # 拆分后连接状态在 api/services/db/connection.py，patch 其模块属性
+    monkeypatch.setattr(_conn, "DB_PATH", db_file)
+    monkeypatch.setattr(_conn, "_schema_ready", False)  # 强制重建 schema
     db.init_db()
     yield db_file
 
@@ -41,8 +43,10 @@ def test_members_crud_and_default_protected():
     assert db.get_member(mid)["name"] == "改名"
     # 默认成员不可删
     assert db.delete_member(1) is False
-    # 删除测试成员后，其历史归默认成员（此处无历史，直接删）
+    # 归档后列表隐藏，但关联行保留。
     assert db.delete_member(mid) is True
+    assert db.get_member(mid)["is_active"] == 0
+    assert all(m["id"] != mid for m in db.get_members())
 
 
 # ============================================================

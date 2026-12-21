@@ -1,69 +1,143 @@
 @echo off
-chcp 936 >nul
-title ÉàÍû¼Ò¿µ Tongue Diagnosis System
+chcp 65001 >nul
+setlocal DisableDelayedExpansion
+title èˆŒæœ›å®¶åº· Tongue Diagnosis System
 cd /d "%~dp0"
 
-rem Ê¹ÓÃÏîÄ¿µÄ conda »·¾³½âÊÍÆ÷£¨ÒÑ°²×°È«²¿ÒÀÀµ£©£¬±ÜÃâ PATH ÀïÆäËü Python ¸ÉÈÅ
-set "PY=D:\ProgramData\anaconda3\envs\p3139\python.exe"
-if not exist "%PY%" set "PY=python"
+rem ä½¿ç”¨ UTF-8 è¾“å‡ºï¼Œé¿å… Python æ—¥å¿—ä¸ç»ˆç«¯çš„ä¸­æ–‡ç¼–ç ä¸ä¸€è‡´ã€‚
+set "KMP_DUPLICATE_LIB_OK=TRUE"
+set "PYTHONHOME="
+set "PYTHONIOENCODING=utf-8"
+set "PYTHONUTF8=1"
+set "PY="
+for /f "delims=" %%p in ('powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0scripts\select_python.ps1"') do set "PY=%%p"
+if not defined PY set "PY=python"
+
+set "PORT=8000"
+if defined TONGUE_PORT set "PORT=%TONGUE_PORT%"
+set "LOGDIR=%~dp0logs"
+if not exist "%LOGDIR%" mkdir "%LOGDIR%" >nul 2>&1
+set "APLOG=%LOGDIR%\api_server.log"
+set "FOLLOW_API="
 
 echo ========================================
-echo   ÉàÍû¼Ò¿µ ¡ª AI ÖĞÒ½ÉàÏóÕï¶Ï Ò»¼üÆô¶¯
+echo   èˆŒæœ›å®¶åº· - AI ä¸­åŒ»èˆŒè±¡è¯Šæ–­ ä¸€é”®å¯åŠ¨
 echo ========================================
 echo.
 
-echo [1/5] ¼ì²éÄ£ĞÍÈ¨ÖØ...
+echo [1/6] æ£€æŸ¥æ¨¡å‹æƒé‡...
 if not exist "weights\segmentation\best_unet.pth" (
-    echo   [¾¯¸æ] Î´ÕÒµ½·Ö¸îÈ¨ÖØ weights\segmentation\best_unet.pth
+    echo   [è­¦å‘Š] æœªæ‰¾åˆ°åˆ†å‰²æƒé‡ weights\segmentation\best_unet.pth
 )
 if not exist "weights\multitask\best_multitask.pth" (
-    echo   [¾¯¸æ] Î´ÕÒµ½¶àÈÎÎñÈ¨ÖØ weights\multitask\best_multitask.pth
+    echo   [è­¦å‘Š] æœªæ‰¾åˆ°åˆ†ç±»æƒé‡ weights\multitask\best_multitask.pth
 )
 if not exist "weights\detection\best_detect.pt" (
-    echo   [ÌáÊ¾] Î´ÕÒµ½¼ì²âÈ¨ÖØ£¬YOLO ¼ì²â½«ÒÔ½µ¼¶Ä£Ê½ÔËĞĞ
+    echo   [æç¤º] æœªæ‰¾åˆ°æ£€æµ‹æƒé‡ï¼ŒYOLO æ£€æµ‹å°†ä»¥é™çº§æ¨¡å¼è¿è¡Œ
 )
 
-echo [2/5] ¼ì²é Python ÒÀÀµ...
+echo [2/6] æ£€æŸ¥ç«¯å£ %PORT% æ˜¯å¦å ç”¨...
+netstat -ano | findstr /C:":%PORT% " | findstr /I "LISTENING" >nul 2>&1
+if not errorlevel 1 (
+    powershell -NoProfile -Command "try { Invoke-WebRequest -Uri 'http://127.0.0.1:%PORT%/api/v1/ready' -UseBasicParsing -TimeoutSec 3 | Out-Null; exit 0 } catch { exit 1 }"
+    if not errorlevel 1 goto :existing
+    echo   [é”™è¯¯] ç«¯å£ %PORT% å·²è¢«å ç”¨ï¼Œä½†é¡¹ç›®æœåŠ¡å°šæœªå°±ç»ª
+    goto :fail
+)
+
+echo [3/6] æ£€æŸ¥ Python ä¾èµ–...
 "%PY%" -c "import fastapi, uvicorn, torch, PIL, httpx" >nul 2>&1
-if %errorlevel% neq 0 (
-    echo   [ÌáÊ¾] È±ÉÙÒÀÀµ£¬ÕıÔÚ×Ô¶¯°²×°£¨Ô¼ĞèÊı·ÖÖÓ£©...
-    "%PY%" -m pip install -r requirements.txt -q
+if errorlevel 1 (
+    echo   [æç¤º] ç¼ºå°‘ä¾èµ–ï¼Œæ­£åœ¨å®‰è£…ï¼Œè¯·è€å¿ƒç­‰å¾…...
+    "%PY%" -m pip install -r requirements.txt
+    if errorlevel 1 goto :fail
 )
 
-echo [3/5] ¼ì²é Ollama...
+call :check_ollama
+
+echo [5/6] å¯åŠ¨ API æœåŠ¡ http://localhost:%PORT% ...
+echo   å®æ—¶æ—¥å¿—å°†æ˜¾ç¤ºåœ¨ TongueAPI çª—å£ï¼ŒåŒæ—¶ä¿å­˜åˆ° %APLOG%
+if not exist "start_api.bat" (
+    echo   [é”™è¯¯] ç¼ºå°‘ start_api.batï¼Œæ— æ³•å¯åŠ¨æœåŠ¡
+    goto :fail
+)
+start "TongueAPI" "%ComSpec%" /d /c ""%~dp0start_api.bat""
+
+echo [6/6] ç­‰å¾…æœåŠ¡å°±ç»ªï¼Œé¦–æ¬¡åŠ è½½æ¨¡å‹å¯èƒ½éœ€è¦ä¸€äº›æ—¶é—´...
+set "WAITCOUNT=0"
+
+:waitloop
+set /a WAITCOUNT+=1 >nul
+if %WAITCOUNT% gtr 90 (
+    echo   [é”™è¯¯] æœåŠ¡é•¿æ—¶é—´æœªå°±ç»ªï¼Œè¯·æŸ¥çœ‹ TongueAPI çª—å£çš„é”™è¯¯ä¿¡æ¯
+    goto :fail
+)
+powershell -NoProfile -Command "try { Invoke-WebRequest -Uri 'http://127.0.0.1:%PORT%/api/v1/ready' -UseBasicParsing -TimeoutSec 3 | Out-Null; exit 0 } catch { exit 1 }"
+if not errorlevel 1 goto :ready
+timeout /t 2 /nobreak >nul
+goto :waitloop
+
+:check_ollama
+echo [4/6] æ£€æŸ¥ Ollamaï¼ˆå¯é€‰ï¼‰...
 where ollama >nul 2>&1
-if %errorlevel% neq 0 (
-    echo   [ÌáÊ¾] Î´¼ì²âµ½ Ollama£¬AI ÖúÊÖ½«Ê¹ÓÃÄÚÖÃÖĞÒ½¹æÔòÒıÇæ
-    echo   £¨ÈçĞè´óÄ£ĞÍ¶Ô»°£¬ÇëÏÈÔËĞĞ ollama_setup.bat£©
-) else (
-    curl -s --max-time 2 http://127.0.0.1:11434/api/tags >nul 2>&1
-    if %errorlevel% neq 0 (
-        set OLLAMA_MODELS=D:\Apps\ollama\models
-        set OLLAMA_HOST=0.0.0.0:11434
-        start "Ollama" ollama serve
-        timeout /t 2 /nobreak >nul
-    ) else (
-        echo   Ollama ·şÎñÒÑÔÚÔËĞĞ
-    )
+if errorlevel 1 (
+    echo   æœªæ£€æµ‹åˆ° Ollamaï¼ŒAI åŠ©æ‰‹å°†ä½¿ç”¨å†…ç½®ä¸­åŒ»çŸ¥è¯†å›ç­”
+    echo   å¦‚éœ€æœ¬åœ°æ¨¡å‹å¯¹è¯ï¼Œå¯ç¨åè¿è¡Œ ollama_setup.bat
+    exit /b 0
 )
+powershell -NoProfile -Command "try { Invoke-WebRequest -Uri 'http://127.0.0.1:11434/api/tags' -UseBasicParsing -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
+if errorlevel 1 (
+    echo   æ­£åœ¨å¯åŠ¨ Ollama...
+    if not defined OLLAMA_HOST set "OLLAMA_HOST=127.0.0.1:11434"
+    start "Ollama" /min ollama serve
+    timeout /t 2 /nobreak >nul
+) else (
+    echo   Ollama æœåŠ¡å·²è¿è¡Œ
+)
+exit /b 0
 
-echo [4/5] Æô¶¯ API ·şÎñ (http://localhost:8000)...
-set PYTHONPATH=%~dp0
-set KMP_DUPLICATE_LIB_OK=TRUE
-set PYTHONDONTWRITEBYTECODE=1
-start "TongueAPI" "%PY%" -m uvicorn api.main:app --host 0.0.0.0 --port 8000
+:ready
+echo   æœåŠ¡å·²å°±ç»ªï¼Œæ­£åœ¨æ‰“å¼€æµè§ˆå™¨...
+goto :open
 
-echo [5/5] µÈ´ı·şÎñ¾ÍĞ÷²¢´ò¿ªä¯ÀÀÆ÷...
-timeout /t 6 /nobreak >nul
-start http://localhost:8000
+:existing
+set "FOLLOW_API=1"
+echo   æœåŠ¡å·²ç»è¿è¡Œï¼Œå°†åœ¨æ­¤çª—å£æ˜¾ç¤ºå·²æœ‰æœåŠ¡æ—¥å¿—ã€‚
 
+:open
+start "" "http://localhost:%PORT%"
 echo.
 echo ========================================
-echo   Æô¶¯Íê³É£¡
-echo   ×ÀÃæ¶Ë¹¤×÷Ì¨: http://localhost:8000
-echo   ÒÆ¶¯¶ËÓ¦ÓÃ:   http://localhost:8000/mobile
-echo   ÅÄÕÕÒıµ¼Ò³:   http://localhost:8000/capture-guide
-echo   API ÎÄµµ:     http://localhost:8000/docs
+echo   å¯åŠ¨å®Œæˆï¼
+echo   æ¡Œé¢ç«¯å·¥ä½œå°: http://localhost:%PORT%
+echo   ç§»åŠ¨ç«¯åº”ç”¨:   http://localhost:%PORT%/mobile
+echo   æ‹ç…§å¼•å¯¼é¡µ:   http://localhost:%PORT%/capture-guide
+echo   API æ–‡æ¡£:     http://localhost:%PORT%/docs
+echo   æœåŠ¡æ—¥å¿—:     %APLOG%
+echo ========================================
+echo.
+if defined FOLLOW_API goto :follow_existing
+echo   è¯·ä¿ç•™ TongueAPI çª—å£ï¼Œå›¾ç‰‡æ¥æ”¶ã€æ¨ç†å’Œåˆ†æè€—æ—¶ä¼šå®æ—¶æ˜¾ç¤ºã€‚
+echo   æ­¤å¯åŠ¨çª—å£å¯ä»¥å…³é—­ï¼›åœæ­¢æœåŠ¡è¯·åœ¨ TongueAPI çª—å£æŒ‰ Ctrl+Cã€‚
+pause
+exit /b 0
+
+:follow_existing
+echo   æ­£åœ¨æŒç»­æŸ¥çœ‹å·²æœ‰æœåŠ¡æ—¥å¿—ï¼ŒæŒ‰ Ctrl+C åœæ­¢æŸ¥çœ‹ã€‚
+"%PY%" -u "%~dp0scripts\run_api.py" --follow
+pause
+exit /b 0
+
+:fail
+echo.
+echo ========================================
+echo   å¯åŠ¨å¤±è´¥ï¼Œè¯·æŸ¥çœ‹ TongueAPI çª—å£æˆ–ä»¥ä¸‹æ—¥å¿—æœ«å°¾ï¼š
+echo   %APLOG%
+echo ----------------------------------------
+powershell -NoProfile -Command "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); Get-Content -LiteralPath $env:APLOG -Encoding UTF8 -Tail 25 -ErrorAction SilentlyContinue"
+echo ----------------------------------------
+echo   è¯·æ£€æŸ¥ç«¯å£å ç”¨ã€Python ä¾èµ–å’Œæ¨¡å‹æƒé‡è·¯å¾„ã€‚
 echo ========================================
 echo.
 pause
+exit /b 1

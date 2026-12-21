@@ -1,0 +1,31 @@
+# 本地开发覆盖配置
+# 使用: docker compose -f docker-compose.yml -f docker-compose.override.yml up -d
+# docker compose up 自动读取 override 文件
+
+services:
+  app:
+    ports:
+      - "8000:8000"
+      - "5678:5678"  # debugpy 调试端口（可选）
+    environment:
+      TONGUE_AUTH_ENABLED: "true"
+      TONGUE_BOOTSTRAP_PASSWORD: "TestPass123!"
+    volumes:
+      - ./api:/app/api:ro        # 挂载源码便于开发（只读）
+      - ./src:/app/src:ro
+      - ./web:/app/web:ro
+      - ./configs:/app/configs:ro
+      - ./weights:/app/weights:ro
+      - ./knowledge:/app/knowledge:ro
+      - app_data:/app/local_data
+    build:
+      args:
+        PYTHON_IMAGE: python:3.13-slim
+
+  postgres:
+    ports:
+      - "5432:5432"  # 暴露 PostgreSQL 便于本地工具连接
+
+  redis:
+    ports:
+      - "6379:6379"  # 暴露 Redis 便于本地工具连接

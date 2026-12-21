@@ -13,11 +13,13 @@ import json
 import argparse
 import numpy as np
 import torch
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader
 
 from src.multitask.model import create_multitask_model
 from src.multitask.dataset import MultiTaskTongueDataset
+from src.multitask.train import group_split
 from src.utils.transforms import TONGUE_MEAN, TONGUE_STD
+from src.multitask.prediction import probabilities_from_logits
 
 
 def collect_predictions(model, val_loader, device, task_names, use_tta=False):
@@ -36,12 +38,13 @@ def collect_predictions(model, val_loader, device, task_names, use_tta=False):
                 outputs_flip = model(images_flip)
                 outputs = {}
                 for name in task_names:
-                    outputs[name] = (outputs_orig[name] + outputs_flip[name]) / 2.0
+                    outputs[name] = probabilities_from_logits(outputs_orig[name], outputs_flip[name])
             else:
-                outputs = model(images)
+                outputs = {name: probabilities_from_logits(logits)
+                           for name, logits in model(images).items()}
 
             for name in task_names:
-                probs = torch.softmax(outputs[name], dim=1)
+                probs = outputs[name]
                 all_probs[name].append(probs.cpu().numpy())
                 all_labels[name].append(labels[name].numpy())
 
@@ -118,13 +121,9 @@ def main(args):
     )
     task_names = full_dataset.task_names
 
-    val_size = int(len(full_dataset) * args.val_ratio)
-    train_size = len(full_dataset) - val_size
-    _, val_dataset = random_split(
-        full_dataset, [train_size, val_size],
-        generator=torch.Generator().manual_seed(42)
-    )
-    print("Test set size: {}".format(val_size))
+    # 与 train.py:176 保持一致：random_split 会让同源增强副本跨 train/val，阈值会在泄漏集上被调歪
+    _, val_dataset = group_split(full_dataset, args.val_ratio, seed=args.val_seed)
+    print("Test set size: {} (group split, 同源不跨集)".format(len(val_dataset)))
 
     val_loader = DataLoader(
         val_dataset, batch_size=args.batch_size, shuffle=False,
@@ -136,6 +135,8 @@ def main(args):
     weights_dir = os.path.join(project_root, 'weights', 'multitask')
     best_path = os.path.join(weights_dir, 'best_multitask.pth')
     checkpoint = torch.load(best_path, map_location=device)
+    if checkpoint.get('val_seed', args.val_seed) != args.val_seed:
+        raise ValueError('Threshold search val-seed differs from checkpoint training split')
     model = create_multitask_model(backbone_name=args.backbone).to(device)
     model.load_state_dict(checkpoint['model_state_dict'])
     print("Loaded best model: epoch={}, best_acc={:.1%}".format(
@@ -258,7 +259,7 @@ def main(args):
                                  'recall': float(best_combined_r['recall']),
                                  'f1': float(best_combined_r['f1'])},
             }
-            report_path = os.path.join(weights_dir, 'threshold_report.json')
+            report_path = os.path.join(weights_dir, args.out)
             with open(report_path, 'w', encoding='utf-8') as f:
                 json.dump(report, f, indent=2, ensure_ascii=False)
             print("\nReport saved: {}".format(report_path))
@@ -272,9 +273,12 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Threshold optimization for indent task")
+    parser.add_argument('--val-seed', type=int, default=42)
     parser.add_argument('--backbone', type=str, default='b0', choices=['b0', 'b1', 'b2', 'b3'])
     parser.add_argument('--img-size', type=int, default=300)
     parser.add_argument('--batch-size', type=int, default=8)
     parser.add_argument('--val-ratio', type=float, default=0.2)
+    parser.add_argument('--out', type=str, default='threshold_report_clean.json',
+                        help='报告输出文件名（默认不覆盖旧的 threshold_report.json）')
     args = parser.parse_args()
     main(args)

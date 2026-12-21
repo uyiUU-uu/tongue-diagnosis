@@ -23,8 +23,10 @@ import torch
 import numpy as np
 from PIL import Image, ImageOps
 
-from src.utils.transforms import get_predict_transform, TONGUE_MEAN, TONGUE_STD
-from src.utils.preprocess import preprocess_tongue_image, assess_quality
+from src.utils.transforms import (get_multitask_predict_transform, IMG_SIZE,
+                                  MULTITASK_INPUT_PROFILE, LEGACY_INPUT_PROFILE)
+from src.utils.preprocess import (preprocess_tongue_image, assess_quality,
+                                    detect_color_cast, white_balance_gray_world)
 from api.schemas.responses import ClassificationResult, DiagnosisReport
 from api.services.diagnosis_engine import DiagnosisEngine
 from api.services.classification import (
@@ -68,6 +70,7 @@ class InferenceResult:
         self.segmented_image: str = ""
         self.gradcam_image: str = ""
         self.detection_image: str = ""
+        self.images: dict[str, Image.Image] = {}
         self.classifications: dict[str, ClassificationResult] = {}
         self.detection: dict = {}
         self.diagnosis: DiagnosisReport = DiagnosisReport(text="", warnings=[])
@@ -113,9 +116,8 @@ class InferenceService:
 
     def __init__(self, model_manager):
         self.mm = model_manager
-        self.transform = get_predict_transform(
-            use_normalize=True, mean=TONGUE_MEAN, std=TONGUE_STD
-        )
+        self.transform = get_multitask_predict_transform(
+            getattr(model_manager, 'classifier_img_size', IMG_SIZE))
         # 新增：检测推理器
         from src.detection.predictor import DetectionPredictor
         self.detector = DetectionPredictor(
@@ -130,7 +132,8 @@ class InferenceService:
     #  REST 全量推理
     # --------------------------------------------------------
 
-    def predict(self, image_bytes: bytes) -> InferenceResult:
+    def predict(self, image_bytes: bytes, *, generate_gradcam=True,
+                include_images=True) -> InferenceResult:
         """完整推理：分割 → 分类 → Grad-CAM → 诊断"""
         result = InferenceResult()
         result.request_id = str(uuid.uuid4())
@@ -142,13 +145,28 @@ class InferenceService:
         try:
             # Step 1: 舌体分割 (含 EXIF 处理 + 舌体检测校验)
             pil_img = load_image_from_bytes(image_bytes)
-            cropped, overlay, cropped_mask = self._segment_with_validation(pil_img)
-            result.segmented_image = image_to_base64(cropped)
+
+            # Step 1.0: 色彩标准化（P4）— 分割前对整图做白平衡，
+            # 整图含背景/唇齿，灰度世界假设比舌体裁剪图上成立得多；
+            # 严重偏色（彩光灯/强暖光）直接拒诊，颜色都不可信时分类无意义
+            cast = detect_color_cast(pil_img)
+            if cast["cast_ratio"] > settings.color_cast_reject_ratio:
+                raise PoorImageQualityError(
+                    f"图像偏色严重（通道偏差 {cast['cast_ratio']:.0%}），"
+                    f"请在自然光或白光下重新拍摄，避免彩色灯光"
+                )
+            if settings.enable_preseg_white_balance and cast["has_cast"]:
+                pil_img = white_balance_gray_world(pil_img)
+            cropped, overlay, cropped_mask, gradcam_context = self._segment_with_validation(pil_img)
+            # 展示图用整幅原图 + 红色掩膜叠加（overlay）：紧裁 cropped 会按掩膜外接框
+            # 截掉掩膜未覆盖的舌体边缘（如舌尖），报告预览里显得"舌体不完整"。
+            # 分类输入仍用 cropped / enhanced，不受影响。
+            result.images['segmented'] = overlay
+            if include_images:
+                result.segmented_image = image_to_base64(overlay)
 
             # Step 1.5: 先做白平衡+CLAHE 增强，再评估质量（增强后更公平）
-            enhanced = preprocess_tongue_image(cropped)
-            # 创新点：mask-guided 背景淡化（分类更专注舌体）
-            enhanced = self._mask_guided_enhance(enhanced, cropped_mask)
+            enhanced = self._prepare_classifier_crop(cropped, cropped_mask)
             quality = assess_quality(enhanced)
             if quality['quality'] == 'poor' and quality['is_blurry']:
                 raise PoorImageQualityError(
@@ -159,31 +177,24 @@ class InferenceService:
             # Step 2: 多任务分类（TTA：原图+水平翻转平均）
             input_tensor = self.transform(enhanced).unsqueeze(0).to(self.mm.device)
             flipped_tensor = torch.flip(input_tensor, dims=[3])
-            classifications = self._run_classification_tta(
-                input_tensor, flipped_tensor
+            classifications, original_probs, flipped_probs = _classify(
+                self.mm.multitask_model, input_tensor, flipped_tensor,
+                return_probabilities=True,
             )
             result.classifications = classifications
 
-            # Step 2.1: 额外获取齿痕 task 的 orig/flip softmax 值（用于 TTA 稳定性检查）
-            orig_indent_probs = None
-            flip_indent_probs = None
-            try:
-                with torch.no_grad():
-                    out_orig = self.mm.multitask_model(input_tensor)
-                    out_flip = self.mm.multitask_model(flipped_tensor)
-                if 'indent' in out_orig and 'indent' in out_flip:
-                    orig_indent_probs = torch.softmax(out_orig['indent'].squeeze(), dim=0).cpu().numpy()
-                    flip_indent_probs = torch.softmax(out_flip['indent'].squeeze(), dim=0).cpu().numpy()
-            except Exception:
-                orig_indent_probs = None
-                flip_indent_probs = None
+            # Step 2.1: 复用两路 TTA 概率进行齿痕稳定性检查
+            orig_indent_probs = original_probs.get('indent')
+            flip_indent_probs = flipped_probs.get('indent')
 
             # Step 2.5: YOLO 检测
             tongue_mask_area = float(np.count_nonzero(np.array(cropped_mask) > 0))
             det_result = self.detector.predict(enhanced, tongue_mask_area=tongue_mask_area)
             result.detection = det_result.to_dict()
             if det_result.image_with_boxes is not None:
-                result.detection_image = image_to_base64(det_result.image_with_boxes)
+                result.images['detection'] = det_result.image_with_boxes
+                if include_images:
+                    result.detection_image = image_to_base64(det_result.image_with_boxes)
 
             # Step 2.6: 多任务分类与 YOLO 检测结果融合
             classifications = self.fuse_with_detection(classifications, det_result)
@@ -198,9 +209,15 @@ class InferenceService:
             result.classifications = classifications
 
             # Step 3: Grad-CAM (加锁防止并发 backward 干扰)
-            with self.mm.gradcam_lock:
-                gradcam_pil = self._generate_gradcam(input_tensor, enhanced, cropped_mask)
-            result.gradcam_image = image_to_base64(gradcam_pil)
+            if generate_gradcam:
+                with self.mm.gradcam_lock:
+                    # 叠加底图用自然照片 cropped（enhanced 有背景淡化，四周发暗），
+                    # 并贴到宽视野上下文上，使报告 G-ran 图呈现完整舌体及周边环境。
+                    gradcam_pil = self._generate_gradcam(input_tensor, cropped, cropped_mask,
+                                                         context=gradcam_context)
+                result.images['gradcam'] = gradcam_pil
+                if include_images:
+                    result.gradcam_image = image_to_base64(gradcam_pil)
 
             # Step 4: 诊断报告
             result.diagnosis = DiagnosisEngine.generate(classifications, det_result)
@@ -235,12 +252,21 @@ class InferenceService:
 
         try:
             pil_img = load_image_from_bytes(image_bytes)
-            cropped, overlay, cropped_mask = self._segment_with_validation(pil_img)
-            segmented_b64 = image_to_base64(cropped)
 
-            enhanced = preprocess_tongue_image(cropped)
-            # 创新点：mask-guided 背景淡化（分类更专注舌体）
-            enhanced = self._mask_guided_enhance(enhanced, cropped_mask)
+            # 色彩标准化（P4）：严重偏色拒诊 + 明显偏色做分割前白平衡（与 predict 一致）
+            cast = detect_color_cast(pil_img)
+            if cast["cast_ratio"] > settings.color_cast_reject_ratio:
+                raise PoorImageQualityError(
+                    f"图像偏色严重（通道偏差 {cast['cast_ratio']:.0%}），"
+                    f"请在自然光或白光下重新拍摄，避免彩色灯光"
+                )
+            if settings.enable_preseg_white_balance and cast["has_cast"]:
+                pil_img = white_balance_gray_world(pil_img)
+            cropped, overlay, cropped_mask, _ctx = self._segment_with_validation(pil_img)
+            # 与 predict 主链路一致：展示图用整幅原图 + 掩膜叠加，避免紧裁截掉舌体边缘
+            segmented_b64 = image_to_base64(overlay)
+
+            enhanced = self._prepare_classifier_crop(cropped, cropped_mask)
             quality = assess_quality(enhanced)
             if quality['quality'] == 'poor' and quality['is_blurry']:
                 raise PoorImageQualityError(
@@ -362,6 +388,46 @@ class InferenceService:
         cropped = pil_img.crop((cmin, rmin, cmax + 1, rmax + 1))
         cropped_mask = Image.fromarray(mask).crop((cmin, rmin, cmax + 1, rmax + 1))
 
+        # 热力图展示上下文：掩膜框外再外扩 13%，让 G-ran 图能看到舌体周边
+        # （牙齿/唇部）参考环境，接近 A4 模板的设计效果。仅用于展示，不参与推理。
+        eh = int((rmax - rmin) * 0.13)
+        ew = int((cmax - cmin) * 0.13)
+        cymin = max(0, rmin - eh)
+        cymax = min(h - 1, rmax + eh)
+        cxmin = max(0, cmin - ew)
+        cxmax = min(w - 1, cmax + ew)
+
+        # 补齐宽高比：舌体紧裁框是竖向的，仅外扩 13% 得到的上下文仍近方形，
+        # 而 A4 报告三图框架为横向（≈原图比例）。contain 缩放下近方形图只能
+        # 占框架一半宽度，两侧大片空白，视觉上像「图3显示不完整」。
+        # 这里以窗口中心为准，在原图边界内把上下文窗口补齐到原图宽高比，
+        # 使图3与图1/图2等比缩放后视觉大小一致。仅影响展示，不影响推理。
+        cw = cxmax - cxmin + 1
+        ch = cymax - cymin + 1
+        target_ratio = w / h
+        if ch > 0 and cw < ch * target_ratio:
+            need_w = min(int(round(ch * target_ratio)), w)
+            cx_center = (cxmin + cxmax) / 2
+            nx0 = int(round(cx_center - need_w / 2))
+            if nx0 < 0:
+                nx0 = 0
+            if nx0 + need_w - 1 > w - 1:
+                nx0 = w - need_w
+            nx0 = max(0, nx0)
+            cxmin, cxmax = nx0, nx0 + need_w - 1
+        elif cw > 0 and ch < cw / target_ratio:
+            need_h = min(int(round(cw / target_ratio)), h)
+            cy_center = (cymin + cymax) / 2
+            ny0 = int(round(cy_center - need_h / 2))
+            if ny0 < 0:
+                ny0 = 0
+            if ny0 + need_h - 1 > h - 1:
+                ny0 = h - need_h
+            ny0 = max(0, ny0)
+            cymin, cymax = ny0, ny0 + need_h - 1
+        context_img = pil_img.crop((cxmin, cymin, cxmax + 1, cymax + 1))
+        context_offset = (cmin - cxmin, rmin - cymin)
+
         # 掩码叠加图（红色半透明）
         overlay = np.array(pil_img).copy()
         red_layer = np.zeros_like(overlay)
@@ -370,7 +436,20 @@ class InferenceService:
         overlay[mask_bool] = (overlay[mask_bool] * 0.5 + red_layer[mask_bool] * 0.5).astype(np.uint8)
         overlay_img = Image.fromarray(overlay)
 
-        return cropped, overlay_img, cropped_mask
+        return cropped, overlay_img, cropped_mask, (context_img, context_offset)
+
+    def _prepare_classifier_crop(self, cropped, mask):
+        """Honor the crop-stage contract recorded by new training checkpoints.
+
+        Historical crop generation is unversioned; retain legacy photometry
+        for those weights rather than guessing their training preprocessing.
+        """
+        profile = getattr(self.mm, 'classifier_input_profile', LEGACY_INPUT_PROFILE)
+        if profile == MULTITASK_INPUT_PROFILE:
+            return cropped.convert('RGB')
+        if profile != LEGACY_INPUT_PROFILE:
+            raise ValueError('Unsupported classifier input profile')
+        return self._mask_guided_enhance(preprocess_tongue_image(cropped), mask)
 
     def _mask_guided_enhance(self, img_pil: Image.Image, mask_pil: Image.Image) -> Image.Image:
         """mask-guided 背景淡化（创新点）
@@ -423,13 +502,17 @@ class InferenceService:
             flip_indent_probs=flip_indent_probs,
         )
 
-    def _generate_gradcam(self, input_tensor, pil_img, cropped_mask=None) -> Image.Image:
+    def _generate_gradcam(self, input_tensor, pil_img, cropped_mask=None, context=None) -> Image.Image:
         """生成 Grad-CAM 热力图（4 任务加权融合 + 多层 Grad-CAM++）
 
         对 color/coated/crack/indent 四个任务分别生成多层融合 Grad-CAM++，
         按各任务预测置信度加权平均后叠加到原图上。
         多层融合: features.5c (14x14) 权重0.6 + features.top (7x7) 权重0.4，
         高分辨率层提供更精细的空间定位。
+
+        context: (context_img, (ox, oy))——宽视野展示底图及紧裁图在其内的偏移。
+            传入时先把热力图叠加到 pil_img，再粘贴回 context 对应位置，
+            使展示图包含舌体周边环境（牙齿/唇部）。仅影响展示，不影响 CAM 计算。
 
         调用方需持有 self.mm.gradcam_lock (修复审查问题 #10)
         """
@@ -439,7 +522,8 @@ class InferenceService:
         model = self.mm.multitask_model
         device = self.mm.device
 
-        grad_cam = GradCAM(model)
+        grad_cam = GradCAM(model, target_layer_names=getattr(self, '_gradcam_layer_names', None))
+        self._gradcam_layer_names = tuple(grad_cam.target_layer_names)
         try:
             # 前向传播（只做一次）
             model.zero_grad()
@@ -539,6 +623,12 @@ class InferenceService:
                 cam_np = cam_np * mask_resized
 
             overlay_img = grad_cam.overlay_on_image(pil_img, cam_np, alpha=0.5)
+
+            if context is not None:
+                context_img, (ox, oy) = context
+                out = context_img.convert('RGB').copy()
+                out.paste(overlay_img.convert('RGB'), (int(ox), int(oy)))
+                return out
 
             return overlay_img
 

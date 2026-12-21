@@ -90,15 +90,35 @@ class MultiTaskTongueNet(nn.Module):
         x = self.dropout(x)
         return x
 
-    def forward(self, x):
-        """前向传播，返回 4 个任务的 logits"""
+    def color_embed(self, feat):
+        """取 color head 的 256 维中间 embedding（Linear→BN→ReLU→Dropout）
+
+        用于度量学习/类间对比损失：在 color 任务的特征子空间里直接优化类间可分性。
+        复用 head_color 的前 4 层，不新增参数 → state_dict 键名不变，兼容已有权重。
+        """
+        h = self.head_color[0](feat)
+        h = self.head_color[1](h)
+        h = self.head_color[2](h)
+        h = self.head_color[3](h)
+        return h
+
+    def forward(self, x, return_color_embed=False):
+        """前向传播，返回 4 个任务的 logits
+
+        Args:
+            return_color_embed: 为 True 时额外返回 'color_embed'（color 分支 256 维特征，
+                                供类间对比损失使用）。默认 False → 行为与原来完全一致。
+        """
         feat = self.extract_features(x)
-        return {
+        out = {
             'color':  self.head_color(feat),
             'coated': self.head_coated(feat),
             'crack':  self.head_crack(feat),
             'indent': self.head_indent(feat),
         }
+        if return_color_embed:
+            out['color_embed'] = self.color_embed(feat)
+        return out
 
     def load_pretrained_backbone(self, weight_path, device='cpu'):
         """加载 ImageNet 预训练权重到 backbone"""

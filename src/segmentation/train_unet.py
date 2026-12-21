@@ -91,6 +91,8 @@ def iou_coeff(pred, target, smooth=1e-6):
 
 
 def train(args):
+    torch.manual_seed(getattr(args, 'seed', 42))
+    np.random.seed(getattr(args, 'seed', 42))
     if args.device == "auto":
         device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     else:
@@ -150,6 +152,36 @@ def train(args):
     no_improve_count = 0
     patience = args.patience
 
+    manifest_digest = None
+    if getattr(args, 'manifest', None):
+        import hashlib
+        import io
+        from pathlib import Path
+        from src.utils.training_manifest import read_manifest
+        manifest, manifest_digest, _ = read_manifest(args.manifest, project_root)
+        if manifest['model'] != 'segmentation' or not getattr(args, 'tag', ''):
+            raise ValueError('Segmentation manifest requires a separate --tag')
+        class FrozenSegmentation(Dataset):
+            def __init__(self, rows, augment):
+                self.rows, self.augment = rows, augment
+            def __len__(self): return len(self.rows)
+            def __getitem__(self, index):
+                row = self.rows[index]
+                raw = (Path(project_root)/row['path']).read_bytes()
+                mask_raw = (Path(project_root)/row['mask_path']).read_bytes()
+                if hashlib.sha256(raw).hexdigest() != row['sha256'] or hashlib.sha256(mask_raw).hexdigest() != row['annotation_sha256']:
+                    raise ValueError('Segmentation data changed after manifest freeze')
+                img = Image.open(io.BytesIO(raw)).convert('RGB').resize((args.img_size,args.img_size),Image.Resampling.BILINEAR)
+                mask = Image.open(io.BytesIO(mask_raw)).convert('L').resize((args.img_size,args.img_size),Image.Resampling.NEAREST)
+                if self.augment and np.random.random() > .5:
+                    img, mask = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT), mask.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                return transforms.Normalize([.485,.456,.406],[.229,.224,.225])(transforms.ToTensor()(img)), transforms.ToTensor()(mask)
+        train_loader = DataLoader(FrozenSegmentation(manifest['partitions']['train'], True), batch_size=args.batch_size, shuffle=True)
+        val_loader = DataLoader(FrozenSegmentation(manifest['partitions']['val'], False), batch_size=args.batch_size)
+        weights_dir = os.path.join(weights_dir, args.tag)
+        os.makedirs(weights_dir, exist_ok=False)
+    history = []
+
     for epoch in range(args.epochs):
         # --- 训练 ---
         model.train()
@@ -194,14 +226,17 @@ def train(args):
                 loss = criterion(outputs, masks)
                 pred_binary = (outputs > 0.5).float()
 
-                val_loss += loss.item()
-                val_dice += dice_coeff(pred_binary, masks).item()
-                val_iou += iou_coeff(pred_binary, masks).item()
-                n_val += 1
+                val_loss += loss.item() * len(imgs)
+                for predicted, target in zip(pred_binary, masks):
+                    val_dice += dice_coeff(predicted, target).item()
+                    val_iou += iou_coeff(predicted, target).item()
+                n_val += len(imgs)
 
         avg_val_loss = val_loss / n_val
         avg_val_dice = val_dice / n_val
         avg_val_iou = val_iou / n_val
+        history.append({'epoch':epoch+1, 'train_loss':avg_loss, 'val_loss':avg_val_loss,
+                        'val_dice':avg_val_dice, 'val_iou':avg_val_iou})
 
         print("[Epoch {}/{}] Loss: {:.4f} | Dice: {:.4f} | Val Loss: {:.4f} | Val Dice: {:.4f} | Val IoU: {:.4f}".format(
             epoch + 1, args.epochs, avg_loss, avg_dice, avg_val_loss, avg_val_dice, avg_val_iou))
@@ -217,6 +252,10 @@ def train(args):
             best_iou = avg_val_iou
             no_improve_count = 0
             torch.save(model.state_dict(), os.path.join(weights_dir, 'best_unet.pth'))
+            import json
+            with open(os.path.join(weights_dir, 'training_metadata.json'), 'w') as stream:
+                json.dump({'epoch':epoch+1, 'val_dice':avg_val_dice, 'val_iou':avg_val_iou,
+                           'manifest_sha256':manifest_digest, 'img_size':args.img_size}, stream, indent=2)
             print("  -> New best IoU: {:.4f}, saved".format(best_iou))
         else:
             no_improve_count += 1
@@ -232,11 +271,18 @@ def train(args):
     # 保存最终模型
     torch.save(model.state_dict(), os.path.join(weights_dir, 'final_unet.pth'))
     print("Training complete. Best Val IoU: {:.4f}".format(best_iou))
+    import json
+    with open(os.path.join(weights_dir, 'training_history.json'), 'w') as stream:
+        json.dump(history, stream, indent=2)
+    tb_writer.close()
     print("Best model saved to: {}".format(os.path.join(weights_dir, 'best_unet.pth')))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="U-Net 舌体分割训练")
+    parser.add_argument('--manifest', default='outputs/training_data_v3/segmentation.json')
+    parser.add_argument('--tag', default='')
+    parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--data-root', type=str, default='data/segmentation')
     parser.add_argument('--img-size', type=int, default=256)
     parser.add_argument('--batch-size', type=int, default=8)

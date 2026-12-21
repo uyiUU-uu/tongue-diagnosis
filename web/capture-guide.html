@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script src="/auth.js"></script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>舌象拍摄引导</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -263,7 +264,7 @@
           <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/>
           <circle cx="12" cy="13" r="3.5"/>
         </svg>
-        拍照检测
+        进入拍照检测
       </button>
       <button class="btn btn-album" onclick="onAlbum()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8734A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -271,17 +272,17 @@
           <circle cx="8.5" cy="9.5" r="1.6"/>
           <path d="M21 16l-5-5-7 7"/>
         </svg>
-        从相册选择
+        进入相册选择
       </button>
     </div>
   </div>
 
 </div>
 <script>
-  function onBack()   { console.log('back');    }
-  function onSkip()   { console.log('skip');    }
-  function onCapture(){ console.log('capture'); }
-  function onAlbum()  { console.log('album');   }
+  function onBack()   { window.location.href = '/mobile#tab=home'; }
+  function onSkip()   { window.location.href = '/mobile#tab=diagnose'; }
+  function onCapture(){ window.location.href = '/mobile?capture_hint=camera#tab=diagnose'; }
+  function onAlbum()  { window.location.href = '/mobile?capture_hint=album#tab=diagnose'; }
 </script>
 </body>
 </html>

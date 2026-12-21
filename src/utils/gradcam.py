@@ -36,7 +36,7 @@ class GradCAM:
         overlay = grad_cam.overlay_on_image(pil_img, heatmap)
     """
 
-    def __init__(self, model, target_layer_name=None):
+    def __init__(self, model, target_layer_name=None, *, target_layer_names=None):
         """
         Args:
             model: 分类模型 (需要有 features 属性)
@@ -48,7 +48,11 @@ class GradCAM:
 
         self.single_layer = target_layer_name is not None
 
-        if self.single_layer:
+        if target_layer_names is not None:
+            layers = list(target_layer_names)
+            if not layers:
+                raise ValueError('target_layer_names must not be empty')
+        elif self.single_layer:
             # 兼容旧用法：单层模式
             layers = [target_layer_name]
         else:

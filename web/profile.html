@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script src="/auth.js"></script>
+<script src="/static/js/statistics.js?v=20261030"></script>
+<script src="/static/js/frontend.js?v=20261202-report"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>个人档案 — 舌望家康</title>
@@ -129,7 +132,7 @@
     <div class="stats-row">
       <div class="stat-item">
         <div class="stat-num" id="statCount">0</div>
-        <div class="stat-label">累计舌诊</div>
+        <div class="stat-label">该成员累计分析</div>
       </div>
       <div class="stat-item">
         <div class="stat-num" id="statLast">-</div>
@@ -179,109 +182,136 @@
 <div class="toast" id="toast">保存成功</div>
 
 <script>
-let currentMemberId = 1;
+function escapeHtml(value) { return window.tongueEscapeHtml(value); }
+
+let currentMemberId = 0;
+let memberVersion = 0;
+let memberListVersion = 0;
+let loadedProfileMemberId = 0;
+let profileLoading = false;
+let profileLoadSequence = 0;
+let profileSaving = false;
+
 let selectedGender = '';
 
 // ===== 成员选择 =====
 function loadMembers() {
-  return fetch('/api/v1/members')
-    .then(r => r.json())
-    .then(resp => {
-      if (resp.code !== 0 || !resp.data) return;
-      var sel = document.getElementById('memberSelect');
-      sel.innerHTML = '';
-      resp.data.forEach(function(m) {
-        var opt = document.createElement('option');
-        opt.value = m.id;
-        opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : '');
-        sel.appendChild(opt);
-      });
-      // 优先从 URL 参数读取 member_id（从 family.html 跳转时携带）
-      var urlMemberId = new URLSearchParams(location.search).get('member_id');
-      if (urlMemberId) {
-        currentMemberId = parseInt(urlMemberId) || 1;
-        sessionStorage.setItem('currentMemberId', currentMemberId);
-      } else {
-        var saved = sessionStorage.getItem('currentMemberId');
-        if (saved) { currentMemberId = parseInt(saved); }
-      }
-      sel.value = currentMemberId;
+  var listVersion = ++memberListVersion;
+  return fetch('/api/v1/members').then(function(r) { return r.json(); }).then(function(resp) {
+    if (listVersion !== memberListVersion || resp.code !== 0 || !resp.data) return;
+    var sel = document.getElementById('memberSelect'); sel.innerHTML = '';
+    resp.data.forEach(function(m) {
+      var opt = document.createElement('option'); opt.value = m.id;
+      opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : ''); sel.appendChild(opt);
     });
+    var desired = currentMemberId || new URLSearchParams(location.search).get('member_id') || sessionStorage.getItem('currentMemberId');
+    var member = resp.data.find(function(m) { return String(m.id) === String(desired); }) || resp.data[0];
+    changeMember(member ? member.id : 0);
+    sel.value = currentMemberId || '';
+  }).catch(function() { showToast('成员列表加载失败', true); });
 }
 
-function onMemberChange() {
-  var sel = document.getElementById('memberSelect');
-  currentMemberId = parseInt(sel.value) || 1;
+function changeMember(id) {
+  currentMemberId = Number(id) || 0;
+  memberVersion += 1;
   sessionStorage.setItem('currentMemberId', currentMemberId);
-  loadProfile();
-  loadStats();
-  loadFingerprint();
+  loadProfile(); loadStats(); loadFingerprint();
+}
+function onMemberChange() { changeMember(document.getElementById('memberSelect').value); }
+
+function resetProfileForm() {
+  profileLoadSequence += 1;
+  loadedProfileMemberId = 0;
+  profileLoading = false;
+  profileSaving = false;
+  ['nickname', 'age', 'healthFocus'].forEach(function(id) {
+    var input = document.getElementById(id);
+    if (input) { input.value = ''; input.disabled = true; }
+  });
+  selectedGender = '';
+  document.querySelectorAll('.gender-option').forEach(function(el) { el.classList.remove('selected'); });
+  var btn = document.getElementById('btnSave');
+  if (btn) { btn.disabled = true; btn.textContent = '保存档案'; }
 }
 
-// ===== 档案 =====
 function loadProfile() {
-  fetch('/api/v1/profile?member_id=' + currentMemberId)
-    .then(r => r.json())
-    .then(resp => {
-      if (resp.code === 0 && resp.data) {
-        var d = resp.data;
-        document.getElementById('nickname').value = d.nickname || d.name || '';
-        document.getElementById('age').value = d.age || '';
-        document.getElementById('healthFocus').value = d.health_focus || '';
-        selectedGender = d.gender || '';
-        document.querySelectorAll('.gender-option').forEach(function(el) {
-          el.classList.toggle('selected', el.dataset.val === selectedGender);
-        });
-      }
+  resetProfileForm();
+  if (!currentMemberId) return Promise.resolve();
+  var requestedMember = currentMemberId;
+  var requestedVersion = memberVersion;
+  var requestedProfile = profileLoadSequence;
+  profileLoading = true;
+  var btn = document.getElementById('btnSave');
+  btn.textContent = '档案加载中...';
+  return fetch('/api/v1/profile?member_id=' + requestedMember)
+    .then(function(r) { return r.json(); })
+    .then(function(resp) {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId || requestedProfile !== profileLoadSequence) return;
+      if (resp.code !== 0 || !resp.data) { showToast('档案加载失败，请重新选择成员', true); return; }
+      var d = resp.data;
+      document.getElementById('nickname').value = d.nickname || d.name || '';
+      document.getElementById('age').value = d.age == null ? '' : d.age;
+      document.getElementById('healthFocus').value = d.health_focus || '';
+      selectedGender = d.gender || '';
+      document.querySelectorAll('.gender-option').forEach(function(el) { el.classList.toggle('selected', el.dataset.val === selectedGender); });
+      loadedProfileMemberId = requestedMember;
+      ['nickname', 'age', 'healthFocus'].forEach(function(id) { document.getElementById(id).disabled = false; });
+    })
+    .catch(function() {
+      if (requestedVersion === memberVersion && requestedProfile === profileLoadSequence) showToast('档案加载失败，请重试', true);
+    })
+    .finally(function() {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId || requestedProfile !== profileLoadSequence) return;
+      profileLoading = false;
+      btn.textContent = '保存档案';
+      btn.disabled = loadedProfileMemberId !== currentMemberId;
     });
 }
 
 function saveProfile() {
-  var data = {
-    name: document.getElementById('nickname').value.trim() || '未命名',
-    nickname: document.getElementById('nickname').value.trim(),
-    age: parseInt(document.getElementById('age').value) || null,
-    gender: selectedGender,
-    health_focus: document.getElementById('healthFocus').value.trim(),
-  };
+  if (!currentMemberId || profileLoading || profileSaving || loadedProfileMemberId !== currentMemberId) {
+    showToast('请等待当前成员的档案加载完成', true); return;
+  }
+  var savedMember = loadedProfileMemberId;
+  var savedVersion = memberVersion;
+  var data = { name: document.getElementById('nickname').value.trim() || '未命名', nickname: document.getElementById('nickname').value.trim(), age: parseInt(document.getElementById('age').value) || null, gender: selectedGender, health_focus: document.getElementById('healthFocus').value.trim() };
   var btn = document.getElementById('btnSave');
-  btn.disabled = true; btn.textContent = '保存中...';
-  fetch('/api/v1/profile?member_id=' + currentMemberId, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
-  })
-    .then(r => r.json())
-    .then(resp => {
-      btn.disabled = false; btn.textContent = '保存档案';
-      showToast(resp.code === 0 ? '保存成功' : '保存失败');
+  profileSaving = true; btn.disabled = true; btn.textContent = '保存中...';
+  return fetch('/api/v1/profile?member_id=' + savedMember, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    .then(function(r) { return r.json(); })
+    .then(function(resp) {
+      if (savedVersion !== memberVersion || savedMember !== currentMemberId) return;
+      showToast(resp.code === 0 ? '保存成功' : '保存失败', resp.code !== 0);
+      if (resp.code === 0) loadMembers();
     })
-    .catch(err => { btn.disabled = false; btn.textContent = '保存档案'; showToast('网络错误', true); });
+    .catch(function() { if (savedVersion === memberVersion) showToast('保存失败，请重试', true); })
+    .finally(function() {
+      if (savedVersion !== memberVersion || savedMember !== currentMemberId) return;
+      profileSaving = false; btn.textContent = '保存档案';
+      btn.disabled = profileLoading || loadedProfileMemberId !== currentMemberId;
+    });
 }
 
-// ===== 统计 =====
 function loadStats() {
-  fetch('/api/v1/history?limit=999&member_id=' + currentMemberId)
-    .then(r => r.json())
-    .then(resp => {
-      if (resp.code === 0 && resp.data) {
-        var list = resp.data;
-        document.getElementById('statCount').textContent = list.length;
-        if (list.length > 0) {
-          var latest = list[0];
-          document.getElementById('statLast').textContent = latest.created_at ? latest.created_at.substring(5, 10) : '-';
-          document.getElementById('statConstitution').textContent = latest.constitution || '-';
-        } else {
-          document.getElementById('statLast').textContent = '-';
-          document.getElementById('statConstitution').textContent = '-';
-        }
-      }
-    });
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  return window.tongueLoadStatistics({
+    countId: 'statCount', lastId: 'statLast', constitutionId: 'statConstitution',
+    memberId: requestedMember,
+    isCurrent: function() { return requestedVersion === memberVersion && requestedMember === currentMemberId; }
+  });
 }
 
 // ===== 舌象指纹 =====
 function loadFingerprint() {
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  if (!requestedMember) { document.getElementById('fingerprintCard').style.display = 'none'; return; }
+
   fetch('/api/v1/members/' + currentMemberId + '/fingerprint')
     .then(r => r.json())
     .then(resp => {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
       var card = document.getElementById('fingerprintCard');
       if (resp.code !== 0 || !resp.data || resp.data.total_records === 0) {
         card.style.display = 'none';
@@ -311,7 +341,7 @@ function loadFingerprint() {
         stat.distribution.forEach(function(d) {
           var pct = Math.round(d.count / total * 100);
           var c = colorMap[d.name] || '#ccc';
-          distHtml += '<div class="fp-dist-segment" style="width:' + pct + '%;background:' + c + '" title="' + d.name + ': ' + d.count + '次 (' + pct + '%)"></div>';
+          distHtml += '<div class="fp-dist-segment" style="width:' + pct + '%;background:' + c + '" title="' + escapeHtml(d.name) + ': ' + d.count + '次 (' + pct + '%)"></div>';
         });
 
         var distLabels = stat.distribution.map(function(d) {
@@ -321,10 +351,10 @@ function loadFingerprint() {
         grid.insertAdjacentHTML('beforeend',
           '<div class="fp-item">' +
             '<div class="fp-item-label">' + labels[dim] + '</div>' +
-            '<div class="fp-item-value">' + stat.dominant_name + '</div>' +
+            '<div class="fp-item-value">' + escapeHtml(stat.dominant_name) + '</div>' +
             '<div class="fp-item-ratio">出现 ' + stat.dominant_count + '/' + stat.total + ' 次 (' + Math.round(stat.ratio*100) + '%)</div>' +
             '<div class="fp-dist"><div class="fp-dist-bar">' + distHtml + '</div></div>' +
-            '<div class="fp-dist-labels">' + distLabels + '</div>' +
+            '<div class="fp-dist-labels">' + escapeHtml(distLabels) + '</div>' +
           '</div>'
         );
       });
@@ -333,6 +363,7 @@ function loadFingerprint() {
 
 // ===== 性别选择 =====
 function selectGender(el) {
+  if (profileLoading || loadedProfileMemberId !== currentMemberId) return;
   document.querySelectorAll('.gender-option').forEach(function(e) { e.classList.remove('selected'); });
   el.classList.add('selected');
   selectedGender = el.dataset.val;
@@ -348,11 +379,7 @@ function showToast(msg, isError) {
 }
 
 // ===== 初始化 =====
-loadMembers().then(function() {
-  loadProfile();
-  loadStats();
-  loadFingerprint();
-});
+loadMembers();
 </script>
 </body>
 </html>

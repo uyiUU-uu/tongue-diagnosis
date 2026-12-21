@@ -53,3 +53,29 @@ _test_parse.bat
 _t_lf.bat
 design-concept-home.jpg
 design-concept-results.jpg
+
+# --- P1 补充 ---
+*_pid.txt
+local_data/
+backup/
+
+# Local deployment tools (downloaded binaries)
+.tools/
+.env.invite.tmp
+
+# --- 运行产物 / 本地环境（不入库）---
+outputs/
+output/
+.slidep/
+.videoenv/
+Ultralytics/
+tmp/
+
+# --- 本地运维/演示辅助脚本与临时清单 ---
+_query_users.py
+_reset_admin_pw.py
+_verify_login.py
+_clean_windows.py
+_gen_voice.py
+_tree*.txt
+_skill_tree.txt

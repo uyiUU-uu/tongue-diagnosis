@@ -58,7 +58,19 @@ class ModelManager:
         if not settings.multitask_weight.exists():
             raise FileNotFoundError(f"多任务权重不存在: {mt_path}")
         self.multitask_model = create_multitask_model().to(self.device)
-        checkpoint = torch.load(mt_path, map_location=self.device)
+        from src.utils.training_manifest import load_training_checkpoint
+        from src.utils.transforms import IMG_SIZE, MULTITASK_INPUT_PROFILE, LEGACY_INPUT_PROFILE
+        checkpoint = load_training_checkpoint(mt_path, map_location=self.device)
+        self.classifier_img_size = checkpoint.get('img_size', IMG_SIZE)
+        self.classifier_input_profile = checkpoint.get('classifier_input_profile', LEGACY_INPUT_PROFILE)
+        if self.classifier_input_profile not in {MULTITASK_INPUT_PROFILE, LEGACY_INPUT_PROFILE}:
+            raise ValueError('Unsupported classifier input profile in checkpoint')
+        if 'classifier_input_profile' not in checkpoint:
+            logger.warning('Classifier preprocessing provenance unknown; retaining legacy crop photometry')
+        if not isinstance(self.classifier_img_size, int) or self.classifier_img_size <= 0:
+            raise ValueError('Invalid classifier img_size in checkpoint')
+        if 'img_size' not in checkpoint:
+            logger.warning('Classifier checkpoint has no img_size; using legacy runtime size %s', IMG_SIZE)
         # strict=False 允许新旧架构兼容（如新增的 BatchNorm 层会用随机初始化）
         missing, unexpected = self.multitask_model.load_state_dict(
             checkpoint['model_state_dict'], strict=False

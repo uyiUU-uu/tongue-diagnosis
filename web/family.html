@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script src="/auth.js"></script>
+<script src="/static/js/frontend.js?v=20261202-report"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>家庭档案 — 舌望家康</title>
@@ -140,10 +142,11 @@
 <div class="container">
   <div class="card">
     <div class="section-title">
-      <span>家庭成员</span>
+      <span>在用家庭成员</span>
       <button class="btn-add" onclick="openAddModal()">+ 添加成员</button>
     </div>
     <div id="memberList"></div>
+    <p style="margin-top:16px;font-size:13px;color:var(--text-light)">归档会保留历史记录的原有归属。<a href="/history?archives=1" style="color:var(--primary)">查看归档成员记录</a></p>
   </div>
 </div>
 
@@ -181,6 +184,9 @@
 <div class="toast" id="toast"></div>
 
 <script>
+function escapeHtml(value) { return window.tongueEscapeHtml(value); }
+
+let editRequestVersion = 0;
 let selectedGender = '';
 let avatarColors = ['#e74c3c','#3498db','#27ae60','#f39c12','#9b59b6','#1abc9c','#e67e22','#34495e'];
 
@@ -212,14 +218,14 @@ function loadMembers() {
         actions += '<button class="btn-icon" onclick="location.href=\'/history?member_id=' + m.id + '\'">历史</button>';
         actions += '<button class="btn-icon" onclick="openEditModal(' + m.id + ')">编辑</button>';
         if (m.id !== 1) {
-          actions += '<button class="btn-icon danger" onclick="deleteMember(' + m.id + ')">删除</button>';
+          actions += '<button class="btn-icon danger" onclick="deleteMember(' + m.id + ')">归档</button>';
         }
 
         card.innerHTML =
-          '<div class="member-avatar" style="background:' + color + '">' + initial + '</div>' +
+          '<div class="member-avatar" style="background:' + color + '">' + escapeHtml(initial) + '</div>' +
           '<div class="member-info">' +
-            '<div class="member-name">' + m.name + '</div>' +
-            '<div class="member-meta">' + (meta.join(' · ') || '暂无信息') + '</div>' +
+            '<div class="member-name">' + escapeHtml(m.name) + '</div>' +
+            '<div class="member-meta">' + escapeHtml((meta.join(' · ') || '暂无信息')) + '</div>' +
             '<div class="member-stats"><span class="member-stat">舌诊 <strong>' + (m.record_count || 0) + '</strong> 次</span></div>' +
           '</div>' +
           '<div class="member-actions">' + actions + '</div>';
@@ -230,6 +236,7 @@ function loadMembers() {
 }
 
 function openAddModal() {
+  editRequestVersion += 1;
   document.getElementById('modalTitle').textContent = '添加家庭成员';
   document.getElementById('editMemberId').value = '';
   document.getElementById('inputName').value = '';
@@ -241,9 +248,12 @@ function openAddModal() {
 }
 
 function openEditModal(id) {
+  var editVersion = ++editRequestVersion;
+
   fetch('/api/v1/profile?member_id=' + id)
     .then(r => r.json())
     .then(resp => {
+      if (editVersion !== editRequestVersion) return;
       if (resp.code !== 0 || !resp.data) return;
       var m = resp.data;
       document.getElementById('modalTitle').textContent = '编辑成员信息';
@@ -259,7 +269,7 @@ function openEditModal(id) {
     });
 }
 
-function closeModal() {
+function closeModal() { editRequestVersion += 1;
   document.getElementById('modalOverlay').classList.remove('active');
 }
 
@@ -305,12 +315,12 @@ function saveMember() {
 }
 
 function deleteMember(id) {
-  if (!confirm('确定删除该成员吗？该成员的舌诊历史将归到默认成员名下。')) return;
+  if (!confirm('确定归档该成员？历史记录会保留原有归属，可从归档成员记录入口查阅。')) return;
   fetch('/api/v1/members/' + id, { method: 'DELETE' })
     .then(r => r.json())
     .then(resp => {
-      if (resp.code === 0) { showToast('已删除'); loadMembers(); }
-      else { showToast(resp.message || '删除失败', true); }
+      if (resp.code === 0) { showToast('已归档，历史记录可继续查阅'); loadMembers(); }
+      else { showToast(resp.message || '归档失败', true); }
     });
 }
 

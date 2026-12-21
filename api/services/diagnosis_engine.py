@@ -112,7 +112,7 @@ class DiagnosisEngine:
         if det_result is not None:
             det_dict = det_result.to_dict() if hasattr(det_result, 'to_dict') else (det_result or {})
             det_classes = set()
-            for det in det_dict.get('detections', []):
+            for det in det_dict.get('boxes', det_dict.get('detections', [])):
                 cls_name = det.get('class_name', '')
                 conf = det.get('confidence', 0)
                 if cls_name and conf >= 0.4:

@@ -1,0 +1,14 @@
+{
+  "prepared_on": "2026-10-09",
+  "scope": "依据已核对的论文摘要编写的中文资料，供检索引用；不代表原文全文或诊疗指南。",
+  "documents": [
+    {"pmid": "19435555", "file": "01_自然日光与舌色校正.txt", "title": "自然日光下的舌色与苔色校正研究（2009）", "tags": "舌象,舌色,苔色,颜色校正,光照,白苔,黄苔,淡白舌,淡红舌,深红舌,紫舌", "source_url": "https://pubmed.ncbi.nlm.nih.gov/19435555/", "citation": "Xu JT, et al. Zhong Xi Yi Jie He Xue Bao. 2009;7(5):422-427. DOI: 10.3736/jcim20090505. PMID: 19435555."},
+    {"pmid": "28050555", "file": "02_ICC校正与舌色分类.txt", "title": "标准化采集、ICC 校正与舌色分类（2016）", "tags": "舌象,舌色,颜色校正,标准化,ICC,Lab,随机森林,类别不平衡", "source_url": "https://pubmed.ncbi.nlm.nih.gov/28050555/", "citation": "Qi Z, et al. Biomed Res Int. 2016;2016:3510807. DOI: 10.1155/2016/3510807. PMID: 28050555."},
+    {"pmid": "27400470", "file": "03_舌色测量可靠性与证候关联.txt", "title": "舌色测量可靠性及与证候问卷的关联（2016）", "tags": "舌象,舌色,可靠性,有效性,Lab,阴虚,痰证,寒热,证候,女性", "source_url": "https://pubmed.ncbi.nlm.nih.gov/27400470/", "citation": "Park YJ, Lee JM, Yoo SY, Park YB. J Tradit Chin Med. 2016;36(2):165-172. DOI: 10.1016/s0254-6272(16)30023-1. PMID: 27400470."},
+    {"pmid": "29307471", "file": "04_手机光照与舌象自动分析.txt", "title": "手机光照校正与舌象自动分析（2019）", "tags": "舌象,手机拍照,颜色校正,光照,白苔,苔色,白平衡,闪光灯", "source_url": "https://pubmed.ncbi.nlm.nih.gov/29307471/", "citation": "Hu MC, et al. Comput Methods Programs Biomed. 2019;174:51-64 (online 2017-12-24). DOI: 10.1016/j.cmpb.2017.12.029. PMID: 29307471."},
+    {"pmid": "32459647", "file": "05_手机舌苔判读一致性.txt", "title": "手机舌象与舌苔判读的一致性研究（2020）", "tags": "舌象,舌苔,苔色,舌色,手机拍照,可靠性,一致性,远程医疗", "source_url": "https://mhealth.jmir.org/2020/7/e16018", "citation": "Wang ZC, et al. JMIR Mhealth Uhealth. 2020;8(7):e16018. DOI: 10.2196/16018. PMID: 32459647."},
+    {"pmid": "36203936", "file": "06_舌象图像质量与多任务学习.txt", "title": "舌象图像质量评估与多任务学习（2022）", "tags": "舌象,图像质量,光照,曝光,伸舌,舌体分割,多任务学习,模糊,重拍", "source_url": "https://pubmed.ncbi.nlm.nih.gov/36203936/", "citation": "Xian H, et al. Front Physiol. 2022;13:966214. DOI: 10.3389/fphys.2022.966214. PMID: 36203936."},
+    {"pmid": "24933221", "file": "07_舌苔厚度定量临床研究.txt", "title": "舌苔厚度定量评估的临床研究（2014）", "tags": "舌象,舌苔,薄苔,厚苔,无苔,苔厚度,定量,功能性消化不良,一致性", "source_url": "https://pubmed.ncbi.nlm.nih.gov/24933221/", "citation": "Kim J, et al. J Ethnopharmacol. 2014;155(1):709-713. DOI: 10.1016/j.jep.2014.06.010. PMID: 24933221."},
+    {"doi": "10.3389/fmedt.2023.1050909", "file": "08_标准化图像与舌象判读教育.txt", "title": "标准化图像数据库与舌象判读能力评估（2023）", "tags": "舌象,舌色,苔色,裂纹,齿痕,苔厚度,标准化,一致性,人工标注,专家", "source_url": "https://www.frontiersin.org/journals/medical-technology/articles/10.3389/fmedt.2023.1050909/full", "citation": "Segawa M, et al. Front Med Technol. 2023;5:1050909. DOI: 10.3389/fmedt.2023.1050909."}
+  ]
+}

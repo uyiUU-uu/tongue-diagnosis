@@ -41,6 +41,27 @@ from pathlib import Path
 def train(data_yaml, epochs=150, batch=16, imgsz=640, device='0',
           pretrained='yolo11n.pt', project='runs/detect', name='train_v11n_aug',
           fraction=1.0, workers=4):
+    if not Path(data_yaml).is_file():
+        raise FileNotFoundError(data_yaml)
+    manifest_path = Path(data_yaml).with_name('detection.json')
+    if not manifest_path.is_file():
+        raise ValueError('Prepare a content-disjoint detection manifest before training')
+    import hashlib
+    import json
+    import yaml
+    from src.utils.training_manifest import read_manifest
+    root = Path(__file__).resolve().parents[2]
+    manifest, manifest_digest, _ = read_manifest(manifest_path, root)
+    config = yaml.safe_load(Path(data_yaml).read_text(encoding='utf-8'))
+    for split, rows in manifest['partitions'].items():
+        expected = [str((root/row['path']).resolve()) for row in rows]
+        actual = Path(config[split]).read_text(encoding='utf-8').splitlines()
+        if expected != actual:
+            raise ValueError('YOLO image list differs from frozen manifest')
+        for row in rows:
+            for field, digest in [('path','sha256'),('label_path','annotation_sha256')]:
+                if hashlib.sha256((root/row[field]).read_bytes()).hexdigest() != row[digest]:
+                    raise ValueError('Detection data changed after manifest freeze')
     from ultralytics import YOLO
 
     model = YOLO(pretrained)
@@ -73,11 +94,11 @@ def train(data_yaml, epochs=150, batch=16, imgsz=640, device='0',
         device=device,
         project=project,
         name=name,
-        exist_ok=True,
+        exist_ok=False,
         # === GPU 加速 ===
         amp=True,           # 混合精度 (FP16, Tensor Core 加速)
         workers=workers,    # 数据加载线程
-        cache='disk',       # 磁盘缓存 (加速后续 epoch)
+        cache=False,        # Do not consume stale .npy caches in corrected runs.
 
         # === 收敛加速 ===
         cos_lr=True,        # 余弦学习率调度器
@@ -127,6 +148,9 @@ def train(data_yaml, epochs=150, batch=16, imgsz=640, device='0',
         verbose=True,
     )
 
+    output_dir = Path(model.trainer.save_dir)
+    (output_dir/'data_manifest_identity.json').write_text(json.dumps({
+        'manifest_sha256':manifest_digest,'manifest_path':str(manifest_path.resolve())},indent=2),encoding='utf-8')
     print(f"\n[Train] 训练完成")
     print(f"最佳权重: {project}/{name}/weights/best.pt")
     print(f"请手动复制到 weights/detection/best_detect.pt:")
@@ -136,9 +160,10 @@ def train(data_yaml, epochs=150, batch=16, imgsz=640, device='0',
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='YOLO 检测模型训练 (YOLOv11n + 舌诊专用增强 v3)')
-    parser.add_argument('--data', default='datasets/tongue_detect/tongue_detect.yaml',
+    parser.add_argument('--data', default='outputs/training_data_v3/detection.yaml',
                         help='数据集配置文件')
     parser.add_argument('--epochs', type=int, default=150, help='训练轮数')
+    parser.add_argument('--name', default='corrected_v3')
     parser.add_argument('--batch', type=int, default=16,
                         help='批次大小 (16 是 imgsz=640+multi_scale 下的安全上限)')
     parser.add_argument('--imgsz', type=int, default=640,
@@ -160,4 +185,6 @@ if __name__ == '__main__':
         device=args.device,
         pretrained=args.pretrained,
         fraction=args.fraction,
+        workers=args.workers,
+        name=args.name,
     )

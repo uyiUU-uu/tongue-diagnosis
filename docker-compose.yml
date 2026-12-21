@@ -1,0 +1,99 @@
+# 舌望家康 — Docker Compose 多容器部署
+# 使用: docker compose up -d
+# 停止: docker compose down
+# 查看日志: docker compose logs -f app
+
+services:
+  # === FastAPI 应用 ===
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tongue-app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # 数据库配置
+      TONGUE_DB_ENGINE: postgresql
+      TONGUE_DB_URL: postgresql://tongue:tongue_pass@postgres:5432/tongue_health
+      TONGUE_DB_POOL_SIZE: "5"
+      TONGUE_DB_POOL_MAX_OVERFLOW: "10"
+      # Redis 配置
+      TONGUE_REDIS_ENABLED: "true"
+      TONGUE_REDIS_URL: redis://redis:6379/0
+      # 限流
+      TONGUE_RATE_LIMIT_ENABLED: "true"
+      # 推理设备
+      TONGUE_DEVICE: cpu
+      # 鉴权
+      TONGUE_AUTH_ENABLED: "true"
+      TONGUE_BOOTSTRAP_USERNAME: admin
+      TONGUE_BOOTSTRAP_PASSWORD: ""
+      # 存储后端
+      TONGUE_STORAGE_BACKEND: local
+      # LLM 供应商
+      TONGUE_LLM_PROVIDER: ollama
+      TONGUE_LLM_BASE_URL: http://host.docker.internal:11434
+    volumes:
+      - app_data:/app/local_data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - tongue-net
+
+  # === PostgreSQL 数据库 ===
+  postgres:
+    image: postgres:16-alpine
+    container_name: tongue-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tongue_health
+      POSTGRES_USER: tongue
+      POSTGRES_PASSWORD: tongue_pass
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tongue -d tongue_health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tongue-net
+
+  # === Redis 缓存/限流 ===
+  redis:
+    image: redis:7-alpine
+    container_name: tongue-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - tongue-net
+
+volumes:
+  pg_data:
+    driver: local
+  redis_data:
+    driver: local
+  app_data:
+    driver: local
+
+networks:
+  tongue-net:
+    driver: bridge

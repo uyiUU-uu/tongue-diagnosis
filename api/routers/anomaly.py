@@ -10,18 +10,20 @@
     GET  /api/v1/model/versions      模型版本列表
     POST /api/v1/admin/backup        备份数据库 + 图片
 """
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel
 
 from api.config import settings
-from api.services import database
+from api.services import auth, database
 
 router = APIRouter(prefix="/api/v1", tags=["anomaly"])
 
 
 def _require_admin(x_admin_token: str = Header(default="")):
-    """最小鉴权：配置了 admin_token 时才校验，否则放行（本地工具默认无鉴权）"""
-    if settings.admin_token and x_admin_token != settings.admin_token:
+    """管理接口鉴权：未配置 admin_token 时一律拒绝（默认安全，不再放行）"""
+    if not settings.admin_token:
+        raise HTTPException(403, "管理接口已禁用：请先在 .env 配置 TONGUE_ADMIN_TOKEN")
+    if x_admin_token != settings.admin_token:
         raise HTTPException(403, "管理员 token 无效")
 
 
@@ -38,14 +40,15 @@ class ExportBody(BaseModel):
 
 
 @router.get("/anomaly/list")
-async def anomaly_list(status: str = None, task: str = None, limit: int = 100):
-    rows = database.get_anomaly_list(status=status, task=task, limit=limit)
+async def anomaly_list(status: str = None, task: str = None, limit: int = Query(100, ge=1, le=500),
+                       user: dict = Depends(auth.get_current_user)):
+    rows = database.get_anomaly_list(status=status, task=task, limit=limit, account_id=user["id"])
     return {"code": 0, "data": rows}
 
 
 @router.get("/anomaly/stats")
-async def anomaly_stats():
-    return {"code": 0, "data": database.get_anomaly_stats()}
+async def anomaly_stats(user: dict = Depends(auth.get_current_user)):
+    return {"code": 0, "data": database.get_anomaly_stats(account_id=user["id"])}
 
 
 @router.post("/anomaly/annotate")
@@ -67,7 +70,7 @@ async def anomaly_export(body: ExportBody, x_admin_token: str = Header(default="
 
 
 @router.get("/model/versions")
-async def model_versions(task: str = None):
+async def model_versions(task: str = None, user: dict = Depends(auth.get_current_user)):
     return {"code": 0, "data": database.list_model_versions(task=task)}
 
 

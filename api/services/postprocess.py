@@ -34,8 +34,10 @@ def fuse_with_detection(classifications, det_result):
       - 冲突时记录 cr.conflict 标志（供异常样本沉淀）
     """
     det_dict = det_result.to_dict() if hasattr(det_result, 'to_dict') else (det_result or {})
+    if det_dict.get('enabled', True) is False:
+        return classifications
     det_classes = set()
-    for det in det_dict.get('detections', []):
+    for det in det_dict.get('boxes', det_dict.get('detections', [])):
         cls_name = det.get('class_name', '')
         if cls_name:
             det_classes.add(cls_name)
@@ -52,8 +54,7 @@ def fuse_with_detection(classifications, det_result):
         cr = classifications[task]
         cls_positive = cr.name_raw != opposite_raw
 
-        if cls_positive != yolo_positive:
-            cr.conflict = "cls_pos_yolo_neg" if cls_positive else "cls_neg_yolo_pos"
+        cr.conflict = ("cls_pos_yolo_neg" if cls_positive else "cls_neg_yolo_pos") if cls_positive != yolo_positive else ""
 
         if cls_positive and yolo_positive:
             cr.probability = min(PROB_CAP, cr.probability * FUSE_BOOST_BOTH_POS)
@@ -124,7 +125,7 @@ def enhance_indent_prediction(classifications, det_result,
 
     # 2) + 3) YOLO 空间约束 & 边缘加权
     det_dict = det_result.to_dict() if hasattr(det_result, 'to_dict') else (det_result or {})
-    detections = det_dict.get('detections', [])
+    detections = det_dict.get('boxes', det_dict.get('detections', []))
     indent_detections = [d for d in detections if d.get('class_name') == '齿痕']
 
     if indent_detections:
@@ -132,10 +133,10 @@ def enhance_indent_prediction(classifications, det_result,
         center_x_sum = 0
         center_y_sum = 0
         for det in indent_detections:
-            x1 = det.get('x1', 0)
-            y1 = det.get('y1', 0)
-            x2 = det.get('x2', 0)
-            y2 = det.get('y2', 0)
+            x1, y1, x2, y2 = det.get('bbox', [
+                det.get('x1', 0), det.get('y1', 0),
+                det.get('x2', 0), det.get('y2', 0),
+            ])
             cx = (x1 + x2) / 2.0
             cy = (y1 + y2) / 2.0
             # 归一化到 [0, 1]

@@ -70,12 +70,16 @@ class DetectionResult:
         self.enabled: bool = False
         self.image_with_boxes: Image.Image | None = None
         self.summary: dict = {}
+        self.image_width: int = 0
+        self.image_height: int = 0
 
     def to_dict(self):
         return {
             'enabled': self.enabled,
             'boxes': [b.to_dict() for b in self.boxes],
             'summary': self.summary,
+            'image_width': self.image_width,
+            'image_height': self.image_height,
         }
 
     @property
@@ -118,6 +122,7 @@ class DetectionPredictor:
             DetectionResult: 检测结果
         """
         result = DetectionResult()
+        result.image_width, result.image_height = pil_img.size
 
         # 占位模式：模型未加载时返回空结果
         if self.model is None:
@@ -128,9 +133,10 @@ class DetectionPredictor:
         result.enabled = True
 
         # YOLO 推理
-        img_array = np.array(pil_img.convert('RGB'))
+        # Ultralytics converts PIL RGB correctly; NumPy inputs are assumed BGR.
         detections = self.model(
-            img_array,
+            pil_img.convert('RGB'),
+            device=self.device,
             conf=self.conf_threshold,
             iou=self.iou_threshold,
             imgsz=self.img_size,

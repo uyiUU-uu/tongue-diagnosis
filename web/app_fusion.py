@@ -9,6 +9,7 @@ TongueFusion — Streamlit Web UI
     streamlit run web/app_fusion.py
 """
 import base64
+import os
 import requests
 import streamlit as st
 
@@ -18,12 +19,16 @@ st.set_page_config(
     layout="wide",
 )
 
-API_URL = "http://127.0.0.1:8000/api/v1/tongue/analyze"
+API_ORIGIN = os.environ.get("TONGUE_API_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
+API_URL = API_ORIGIN + "/api/v1/tongue/analyze"
 
 
-def call_api(image_bytes, content_type, member_id=1):
+def call_api(image_bytes, content_type, member_id, token="", generate_gradcam=False):
     files = {"file": ("tongue.jpg", image_bytes, content_type)}
-    resp = requests.post(f"{API_URL}?member_id={member_id}", files=files, timeout=60)
+    data = {"member_id": str(member_id), "generate_gradcam": str(generate_gradcam).lower()}
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    resp = requests.post(API_URL, files=files, data=data, headers=headers, timeout=150)
+    resp.raise_for_status()
     return resp.json()
 
 
@@ -33,9 +38,87 @@ def display_base64_image(b64_str, caption=""):
         st.image(img_data, caption=caption, use_container_width=True)
 
 
+def display_result_image(data, kind, caption, token):
+    """Fetch protected image URLs on the server; keep compatibility with old responses."""
+    url = data.get(f"{kind}_image_url") or ""
+    if url.startswith("/uploads/"):
+        response = requests.get(
+            API_ORIGIN + url,
+            headers={"Authorization": f"Bearer {token}"}, timeout=30,
+        )
+        response.raise_for_status()
+        st.image(response.content, caption=caption, use_container_width=True)
+        return True
+    b64 = data.get(f"{kind}_image")
+    if b64:
+        display_base64_image(b64, caption)
+        return True
+    return False
+
+
+def select_account_member():
+    token = st.session_state.get("tongue_token", "")
+    if not token:
+        with st.sidebar.form("login"):
+            st.subheader("登录")
+            username = st.text_input("用户名", autocomplete="username")
+            password = st.text_input("密码", type="password")
+            submitted = st.form_submit_button("登录")
+        if submitted:
+            try:
+                response = requests.post(
+                    API_ORIGIN + "/api/v1/auth/login",
+                    json={"username": username.strip(), "password": password}, timeout=15,
+                )
+                result = response.json()
+                if not response.ok or not (result.get("data") or {}).get("token"):
+                    st.sidebar.error(result.get("detail") or result.get("message") or "登录失败")
+                else:
+                    st.session_state["tongue_token"] = result["data"]["token"]
+                    st.rerun()
+            except requests.RequestException:
+                st.sidebar.error("无法连接服务，请稍后重试")
+        return "", None
+    if st.sidebar.button("退出登录"):
+        st.session_state.pop("tongue_token", None)
+        st.session_state.pop("member_id", None)
+        st.rerun()
+    try:
+        response = requests.get(
+            API_ORIGIN + "/api/v1/members",
+            headers={"Authorization": f"Bearer {token}"}, timeout=15,
+        )
+        if response.status_code == 401:
+            st.session_state.pop("tongue_token", None)
+            st.session_state.pop("member_id", None)
+            st.rerun()
+        response.raise_for_status()
+        members = response.json().get("data") or []
+    except requests.RequestException:
+        st.sidebar.error("家庭成员加载失败，请重试")
+        return token, None
+    if not members:
+        st.sidebar.info("请先在家庭管理页面添加成员")
+        st.sidebar.link_button("管理家庭成员", API_ORIGIN + "/family")
+        return token, None
+    names = {m["id"]: m["name"] for m in members}
+    if st.session_state.get("member_id") not in names:
+        st.session_state.pop("member_id", None)
+    selected = st.sidebar.selectbox(
+        "家庭成员", list(names), format_func=names.get, key="member_id",
+        index=None, placeholder="请选择成员",
+    )
+    return token, selected
+
+
 def main():
     st.title("双分支舌诊系统")
     st.markdown("YOLO 检测 + 多任务分类 融合诊断")
+
+    token, member_id = select_account_member()
+    if not token:
+        st.info("请先登录")
+        return
 
     tab_upload, tab_camera = st.tabs(["上传图片", "摄像头拍照"])
 
@@ -61,12 +144,17 @@ def main():
             content_type = "image/jpeg"
             st.image(image_bytes, caption="已拍照", use_container_width=True)
 
+    generate_gradcam = st.checkbox("生成解释热力图（分析时间会稍长）", value=False)
+
     if image_bytes and st.button("开始分析", type="primary"):
+        if member_id is None:
+            st.warning("请先选择家庭成员")
+            return
         with st.spinner("正在分析..."):
             try:
-                result = call_api(image_bytes, content_type)
+                result = call_api(image_bytes, content_type, member_id, token, generate_gradcam)
             except requests.exceptions.ConnectionError:
-                st.error("无法连接服务器，请确认后端已启动 (端口 8000)")
+                st.error(f"无法连接服务器，请确认后端已启动 ({API_ORIGIN})")
                 return
             except Exception as e:
                 st.error(f"请求失败: {e}")
@@ -85,16 +173,26 @@ def main():
 
         with col_left:
             st.subheader("舌体分割")
-            display_base64_image(data.get("segmented_image"), "分割裁剪")
+            try:
+                display_result_image(data, "segmented", "分割裁剪", token)
+            except requests.RequestException:
+                st.warning("分割图片加载失败，请重试")
 
-            st.subheader("Grad-CAM 热力图")
-            display_base64_image(data.get("gradcam_image"), "注意力热力图")
+            st.subheader("解释热力图")
+            try:
+                if not display_result_image(data, "gradcam", "模型关注区域", token):
+                    st.caption("本次未生成解释热力图，下次分析前可勾选生成。")
+            except requests.RequestException:
+                st.warning("热力图加载失败，请重试")
 
         with col_right:
             st.subheader("检测结果")
             detection = data.get("detection", {})
             if detection.get("enabled"):
-                display_base64_image(data.get("detection_image"), "病灶定位")
+                try:
+                    display_result_image(data, "detection", "病灶定位", token)
+                except requests.RequestException:
+                    st.warning("检测图片加载失败，请重试")
 
                 summary = detection.get("summary", {})
                 if summary:
@@ -105,7 +203,7 @@ def main():
                     m3.metric("异常类型数", len(class_counts))
 
                     if class_counts:
-                        st.write("**各类检出:**")
+                        st.write("各类检出:")
                         for name, count in class_counts.items():
                             st.write(f"- {name}: {count} 处")
             else:

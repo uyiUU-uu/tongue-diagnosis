@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script src="/auth.js"></script>
+<script src="/static/js/frontend.js?v=20261202-report"></script>
+<script src="/static/js/interaction-recovery.js?v=20261030-stages12"></script>
+<script src="/static/js/archive-history.js?v=20261030-stages12" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>历史记录 — 舌望家康</title>
@@ -329,6 +333,8 @@
 
 <div class="container">
 
+  <div id="archiveHistoryHost"></div>
+
   <!-- Trend Section -->
   <div class="card" id="trendCard" style="display:none">
     <div class="section-title">📊 舌象变化趋势</div>
@@ -379,74 +385,49 @@
 </div>
 
 <script>
-let currentMemberId = 1;
+function escapeHtml(value) { return window.tongueEscapeHtml(value); }
+
+let currentMemberId = 0;
+let memberVersion = 0;
+let memberListVersion = 0;
+
 
 // ============================================================
 //  成员选择
 // ============================================================
 function loadMembers() {
-  return fetch('/api/v1/members')
-    .then(r => r.json())
-    .then(resp => {
-      if (resp.code !== 0 || !resp.data) return;
-      var sel = document.getElementById('memberSelect');
-      sel.innerHTML = '';
-      resp.data.forEach(function(m) {
-        var opt = document.createElement('option');
-        opt.value = m.id;
-        opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : '');
-        sel.appendChild(opt);
-      });
-      // 优先从 URL 参数读取 member_id（从 family.html 跳转时携带）
-      var urlMemberId = new URLSearchParams(location.search).get('member_id');
-      if (urlMemberId) {
-        currentMemberId = parseInt(urlMemberId) || 1;
-        sessionStorage.setItem('currentMemberId', currentMemberId);
-      } else {
-        var saved = sessionStorage.getItem('currentMemberId');
-        if (saved) { currentMemberId = parseInt(saved); }
-      }
-      sel.value = currentMemberId;
+  var listVersion = ++memberListVersion;
+  return fetch('/api/v1/members').then(function(r) { return r.json(); }).then(function(resp) {
+    if (listVersion !== memberListVersion || resp.code !== 0 || !resp.data) return;
+    var sel = document.getElementById('memberSelect'); sel.innerHTML = '';
+    resp.data.forEach(function(m) {
+      var opt = document.createElement('option'); opt.value = m.id;
+      opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : ''); sel.appendChild(opt);
     });
+    var desired = currentMemberId || new URLSearchParams(location.search).get('member_id') || sessionStorage.getItem('currentMemberId');
+    var member = resp.data.find(function(m) { return String(m.id) === String(desired); }) || resp.data[0];
+    changeMember(member ? member.id : 0);
+    sel.value = currentMemberId || '';
+  }).catch(function() { console.warn('成员列表加载失败'); });
 }
 
-function onMemberChange() {
-  var sel = document.getElementById('memberSelect');
-  currentMemberId = parseInt(sel.value) || 1;
+function changeMember(id) {
+  currentMemberId = Number(id) || 0;
+  memberVersion += 1;
   sessionStorage.setItem('currentMemberId', currentMemberId);
-  loadTrend();
-  loadHistory();
+  var modal = document.getElementById('modalOverlay'); if (modal) modal.classList.remove('active'); document.getElementById('historyList').textContent = ''; loadTrend(); loadHistory();
 }
+function onMemberChange() { changeMember(document.getElementById('memberSelect').value); }
 
-// ============================================================
-//  颜色映射
-// ============================================================
-var COLOR_MAP = {
-  'red':      { color: '#e74c3c', label: '淡红' },
-  'white':    { color: '#bdc3c7', label: '淡白' },
-  'crimson':  { color: '#8e1a0d', label: '深红' },
-};
-var COATED_MAP = {
-  'white':    { color: '#ecf0f1', label: '白苔' },
-  'yellow':   { color: '#f1c40f', label: '黄苔' },
-  'nocoated': { color: '#95a5a6', label: '无苔' },
-};
-var CRACK_MAP = {
-  'normal':   { color: '#27ae60', label: '无裂纹' },
-  'crack':    { color: '#e67e22', label: '有裂纹' },
-};
-var INDENT_MAP = {
-  'normal':      { color: '#27ae60', label: '无齿痕' },
-  'indentation': { color: '#3498db', label: '有齿痕' },
-};
-
-// ============================================================
-//  加载趋势
-// ============================================================
 function loadTrend() {
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  if (!requestedMember) { ['trendColor','trendCoated','trendCrack','trendIndent'].forEach(function(id) { document.getElementById(id).textContent = ''; }); return; }
+
   fetch('/api/v1/trend?limit=20&member_id=' + currentMemberId)
     .then(r => r.json())
     .then(resp => {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
       if (resp.code !== 0 || !resp.data || resp.data.length === 0) return;
 
       document.getElementById('trendCard').style.display = 'block';
@@ -475,9 +456,9 @@ function renderTrend(containerId, data, rawKey, confKey, map) {
     var group = document.createElement('div');
     group.className = 'trend-bar-group';
     group.innerHTML =
-      '<div class="trend-bar" style="height:' + height + 'px;background:' + info.color + '" title="' + info.label + ' ' + Math.round(conf*100) + '%"></div>' +
+      '<div class="trend-bar" style="height:' + height + 'px;background:' + info.color + '" title="' + escapeHtml(info.label) + ' ' + Math.round(conf*100) + '%"></div>' +
       '<div class="trend-bar-value">' + Math.round(conf*100) + '%</div>' +
-      '<div class="trend-bar-date">' + date + '</div>';
+      '<div class="trend-bar-date">' + escapeHtml(date) + '</div>';
     container.appendChild(group);
   });
 }
@@ -501,15 +482,13 @@ function renderLegend() {
 //  加载历史列表
 // ============================================================
 function loadHistory() {
-  fetch('/api/v1/history?limit=50&member_id=' + currentMemberId)
-    .then(r => r.json())
-    .then(resp => {
-      if (resp.code !== 0 || !resp.data || resp.data.length === 0) return;
-
-      var list = document.getElementById('historyList');
-      list.innerHTML = '';
-
-      resp.data.forEach(function(item) {
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  return window.tongueLoadHistory({
+    memberId: requestedMember, scopeVersion: requestedVersion,
+    isCurrent: function() { return requestedVersion === memberVersion && requestedMember === currentMemberId; },
+    render: function(records, list) {
+      records.forEach(function(item) {
         var div = document.createElement('div');
         div.className = 'history-item';
         div.onclick = function(e) {
@@ -517,65 +496,38 @@ function loadHistory() {
           showDetail(item.id);
         };
 
-        var thumbSrc = item.image_url ? item.image_url : '';
+        var thumbSrc = item.image_url ? window.tongueImgUrl(item.image_url) : '';
         var dateStr = item.created_at || '';
-        var tags = '';
-        if (item.color_name) tags += '<span class="history-tag">' + item.color_name + '</span>';
-        if (item.coated_name) tags += '<span class="history-tag">' + item.coated_name + '</span>';
-        if (item.crack_name) tags += '<span class="history-tag">' + item.crack_name + '</span>';
-        if (item.indent_name) tags += '<span class="history-tag">' + item.indent_name + '</span>';
+        var tags = item.rejected ? '<span class="history-tag">信息不足 · 建议重拍</span>' : '';
+        if (!item.rejected && item.color_name) tags += '<span class="history-tag">' + escapeHtml(item.color_name) + '</span>';
+        if (!item.rejected && item.coated_name) tags += '<span class="history-tag">' + escapeHtml(item.coated_name) + '</span>';
+        if (!item.rejected && item.crack_name) tags += '<span class="history-tag">' + escapeHtml(item.crack_name) + '</span>';
+        if (!item.rejected && item.indent_name) tags += '<span class="history-tag">' + escapeHtml(item.indent_name) + '</span>';
 
         div.innerHTML =
-          (thumbSrc ? '<img class="history-thumb" src="' + thumbSrc + '" onerror="this.style.display=\'none\'" />' : '<div class="history-thumb"></div>') +
+          (thumbSrc ? '<img class="history-thumb" src="' + escapeHtml(thumbSrc) + '" onerror="this.style.display=\'none\'" />' : '<div class="history-thumb"></div>') +
           '<div class="history-info">' +
-            '<div class="history-date">' + dateStr + '</div>' +
+            '<div class="history-date">' + escapeHtml(dateStr) + '</div>' +
             '<div class="history-tags">' + tags + '</div>' +
-            '<div class="history-constitution">' + (item.constitution ? '体质：' + item.constitution : '') + '</div>' +
+            '<div class="history-constitution">' + (!item.rejected && item.constitution ? '体质：' + escapeHtml(item.constitution) : '') + '</div>' +
           '</div>' +
           '<button class="history-delete" onclick="deleteRecord(' + item.id + ', event)">删除</button>';
 
         list.appendChild(div);
       });
-    });
+    }
+  });
 }
 
-// ============================================================
-//  详情弹窗
-// ============================================================
 function showDetail(id) {
-  fetch('/api/v1/history/' + id)
-    .then(r => r.json())
-    .then(resp => {
-      if (resp.code !== 0 || !resp.data) return;
-      var d = resp.data;
-
-      var tags = '';
-      if (d.color_name) tags += '<span class="history-tag">' + d.color_name + ' (' + Math.round(d.color_conf*100) + '%)</span>';
-      if (d.coated_name) tags += '<span class="history-tag">' + d.coated_name + ' (' + Math.round(d.coated_conf*100) + '%)</span>';
-      if (d.crack_name) tags += '<span class="history-tag">' + d.crack_name + ' (' + Math.round(d.crack_conf*100) + '%)</span>';
-      if (d.indent_name) tags += '<span class="history-tag">' + d.indent_name + ' (' + Math.round(d.indent_conf*100) + '%)</span>';
-
-      var html =
-        '<div class="history-date" style="font-size:18px;margin-bottom:12px">' + d.created_at + '</div>' +
-        '<div class="history-tags" style="margin-bottom:12px">' + tags + '</div>' +
-        (d.constitution ? '<div class="history-constitution" style="margin-bottom:12px;font-size:14px">体质倾向：<strong>' + d.constitution + '</strong></div>' : '') +
-        '<div class="modal-suggestion">' + (d.suggestion || '暂无诊断建议') + '</div>';
-
-      // 健康报告建议
-      if (d.health_report && d.health_report.diet_advice) {
-        var hr = d.health_report;
-        html += '<div style="margin-top:12px">';
-        if (hr.diet_advice) html += '<div class="modal-meta" style="margin-bottom:8px"><strong>🥗 饮食建议：</strong>' + hr.diet_advice + '</div>';
-        if (hr.lifestyle_advice) html += '<div class="modal-meta" style="margin-bottom:8px"><strong>🌙 作息建议：</strong>' + hr.lifestyle_advice + '</div>';
-        if (hr.review_advice) html += '<div class="modal-meta" style="margin-bottom:8px"><strong>📅 复查建议：</strong>' + hr.review_advice + '</div>';
-        html += '</div>';
-      }
-
-      html += '<div style="margin-top:16px;text-align:center;font-size:12px;color:#bbb">数据仅本地保存，不上传云端</div>';
-
-      document.getElementById('modalBody').innerHTML = html;
-      document.getElementById('modalOverlay').classList.add('active');
-    });
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  fetch('/api/v1/history/' + id).then(function(r) { return r.json(); }).then(function(resp) {
+    if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
+    if (resp.code !== 0 || !resp.data || Number(resp.data.member_id) !== requestedMember) return;
+    document.getElementById('modalBody').innerHTML = window.tongueHistoryDetailHtml(resp.data);
+    document.getElementById('modalOverlay').classList.add('active');
+  });
 }
 
 function closeModal() {
@@ -586,12 +538,16 @@ function closeModal() {
 //  删除记录
 // ============================================================
 function deleteRecord(id, event) {
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+
   event.stopPropagation();
   if (!confirm('确定删除这条记录吗？')) return;
 
   fetch('/api/v1/history/' + id, { method: 'DELETE' })
     .then(r => r.json())
     .then(resp => {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
       if (resp.code === 0) {
         loadHistory();
         loadTrend();
@@ -604,10 +560,7 @@ function deleteRecord(id, event) {
 // ============================================================
 //  初始化
 // ============================================================
-loadMembers().then(function() {
-  loadTrend();
-  loadHistory();
-});
+loadMembers();
 </script>
 </body>
 </html>

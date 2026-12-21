@@ -10,6 +10,9 @@
 消除原 _run_classification 与 _run_classification_tta 的重复实现。
 """
 import torch
+from src.multitask.prediction import (
+    TASK_THRESHOLDS, classes_from_probabilities, probabilities_from_logits,
+)
 
 from api.schemas.responses import ClassificationResult
 
@@ -35,10 +38,6 @@ TASK_LABELS = {
 TASK_ORDER = ['color', 'coated', 'crack', 'indent']
 
 # 二分类任务分类阈值（由 threshold_opt.py 扫描得到，最大化 F1）
-TASK_THRESHOLDS = {
-    'indent': 0.37,
-    'crack': 0.58,
-}
 
 
 # ============================================================
@@ -47,31 +46,29 @@ TASK_THRESHOLDS = {
 
 def predict_with_threshold(task_name, probs):
     """二分类任务使用优化阈值，多分类用 argmax"""
-    threshold = TASK_THRESHOLDS.get(task_name)
-    if threshold is not None and len(probs) == 2:
-        positive_class = 0
-        if probs[positive_class].item() > threshold:
-            return positive_class
-        return 1 - positive_class
-    return torch.argmax(probs).item()
+    return classes_from_probabilities(task_name, probs).item()
 
 
-def classify(model, input_tensor, flipped_tensor=None) -> dict[str, ClassificationResult]:
+def classify(model, input_tensor, flipped_tensor=None, *, return_probabilities=False):
     """执行多任务分类
 
     Args:
         model: 多任务模型（返回 {task: logits}）
         input_tensor: 预处理后的输入
         flipped_tensor: 水平翻转输入。提供时做 TTA（softmax 平均 + 计算 tta_diff）
+        return_probabilities: 返回原图/翻转概率供后处理复用，避免额外模型前向
 
     Returns:
-        {task: ClassificationResult}，含 name_raw / probability / probs / tta_diff
+        默认返回 {task: ClassificationResult}；return_probabilities=True 时返回
+        (分类结果, 原图概率字典, 翻转概率字典)，概率已 detach 并转到 CPU。
     """
     with torch.no_grad():
         outputs_orig = model(input_tensor)
         outputs_flip = model(flipped_tensor) if flipped_tensor is not None else None
 
     results = {}
+    original_probabilities = {}
+    flipped_probabilities = {}
     for task_name in TASK_ORDER:
         if task_name not in outputs_orig:
             continue
@@ -79,13 +76,17 @@ def classify(model, input_tensor, flipped_tensor=None) -> dict[str, Classificati
             continue
 
         logits_orig = outputs_orig[task_name].squeeze()
-        probs_orig = torch.softmax(logits_orig, dim=0)
+        probs_orig = probabilities_from_logits(logits_orig)
+        if return_probabilities:
+            original_probabilities[task_name] = probs_orig.detach().cpu()
 
         if outputs_flip is not None:
             # TTA：原图 + 翻转 softmax 平均
             logits_flip = outputs_flip[task_name].squeeze()
-            probs_flip = torch.softmax(logits_flip, dim=0)
+            probs_flip = probabilities_from_logits(logits_flip)
             probs = (probs_orig + probs_flip) / 2.0
+            if return_probabilities:
+                flipped_probabilities[task_name] = probs_flip.detach().cpu()
             tta_diff = round(float((probs_orig - probs_flip).abs().max().item()), 4)
         else:
             probs = probs_orig
@@ -105,4 +106,6 @@ def classify(model, input_tensor, flipped_tensor=None) -> dict[str, Classificati
         )
         results[task_name] = cr
 
+    if return_probabilities:
+        return results, original_probabilities, flipped_probabilities
     return results

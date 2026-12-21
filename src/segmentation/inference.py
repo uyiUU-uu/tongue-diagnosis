@@ -56,13 +56,17 @@ class TongueSegmenter:
         # 推理
         with torch.no_grad():
             output = self.model(input_tensor)
-            output = torch.sigmoid(output).squeeze().cpu().numpy()
+            # UNet.forward already returns sigmoid probabilities (BCELoss in training).
+            # Applying sigmoid twice turns e.g. background p=.1 into p=.525.
+            output = output.squeeze().cpu().numpy()
 
         # Resize 回原始尺寸
-        mask = Image.fromarray((output * 255).astype(np.uint8))
+        # Keep probabilities as float until thresholding; uint8 would move .5
+        # to 128/255 and discard valid probabilities just above the boundary.
+        mask = Image.fromarray(output.astype(np.float32))
         mask = mask.resize(original_size, Image.BILINEAR)
         mask = np.array(mask)
-        mask_binary = (mask > 127).astype(np.uint8) * 255
+        mask_binary = (mask > 0.5).astype(np.uint8) * 255
 
         return mask_binary
 

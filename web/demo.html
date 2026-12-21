@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script src="/auth.js"></script>
+<script src="/static/js/frontend.js?v=20261202-report"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>舌望家康 — AI 中医舌象智能诊断</title>
@@ -828,7 +830,9 @@
       </div>
       <input type="file" id="fileInput" accept="image/jpeg,image/png" style="display:none" />
 
-      <button class="btn-analyze" id="btnAnalyze" disabled onclick="analyze()">
+      <label style="display:block;margin:12px 0">家庭成员 <select id="memberSelect" onchange="onMemberChange()"><option value="">请选择成员</option></select></label>
+<label style="display:block;margin:12px 0;font-size:13px"><input type="checkbox" id="generateGradcam"> 生成解释热力图（分析时间会稍长）</label>
+<button class="btn-analyze" id="btnAnalyze" disabled onclick="analyze()">
         <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"/>
           <line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -982,6 +986,9 @@
         <div class="section-icon">&#x1F5BC;&#xFE0F;</div>
         <h2>图像分析</h2>
       </div>
+<div id="gradcamCard" style="display:none;margin:16px 0"><h3>解释热力图</h3><div class="image-grid"><div class="image-box"><p>舌体分割</p><img id="imgGradcamOriginal"></div><div class="image-box"><p>模型关注区域</p><img id="imgGradcam"></div></div></div>
+<p id="gradcamHint" style="font-size:12px;color:#777;margin:12px 0">下次分析前可勾选“生成解释热力图”，查看模型关注的区域。</p>
+
       <div class="image-grid">
         <div class="image-box">
           <div class="img-label">&#x1F4F7; 原始图片</div>
@@ -1010,8 +1017,13 @@
 </div>
 
 <script>
+function escapeHtml(value) { return window.tongueEscapeHtml(value); }
+
 let selectedFile = null;
-let currentMemberId = 1;
+let currentMemberId = 0;
+let memberVersion = 0;
+let activeAnalyzeXhr = null;
+let analysisSequence = 0;
 
 const API_BASE = '';
 const uploadZone = document.getElementById('uploadZone');
@@ -1070,12 +1082,17 @@ function handleFile(file) {
     return;
   }
 
+  analysisSequence += 1;
+  if (activeAnalyzeXhr) { activeAnalyzeXhr.abort(); activeAnalyzeXhr = null; }
+  loadingBar.classList.remove('active');
   selectedFile = file;
   errorBox.style.display = 'none';
   results.classList.remove('active');
 
   const reader = new FileReader();
+  var fileSequence = analysisSequence;
   reader.onload = function(e) {
+    if (fileSequence !== analysisSequence) return;
     previewImg.src = e.target.result;
     previewImg.style.display = 'block';
     uploadPlaceholder.style.display = 'none';
@@ -1088,6 +1105,9 @@ function handleFile(file) {
 // ===== Analyze =====
 function analyze() {
   if (!selectedFile) return;
+  if (!currentMemberId) { showError('请先选择家庭成员'); return; }
+  const analysisVersion = memberVersion;
+  const analysisId = ++analysisSequence;
 
   btnAnalyze.disabled = true;
   loadingBar.classList.add('active');
@@ -1100,8 +1120,10 @@ function analyze() {
   const formData = new FormData();
   formData.append('file', selectedFile);
   formData.append('member_id', currentMemberId);
+  formData.append('generate_gradcam', document.getElementById('generateGradcam').checked ? 'true' : 'false');
 
   const xhr = new XMLHttpRequest();
+  activeAnalyzeXhr = xhr;
 
   xhr.upload.addEventListener('progress', function(e) {
     if (e.lengthComputable) {
@@ -1110,6 +1132,8 @@ function analyze() {
   });
 
   xhr.addEventListener('load', function() {
+    if (analysisVersion !== memberVersion || analysisId !== analysisSequence) return;
+    activeAnalyzeXhr = null;
     loadingBar.classList.remove('active');
     btnAnalyze.disabled = false;
     clearSteps();
@@ -1131,6 +1155,8 @@ function analyze() {
   });
 
   xhr.addEventListener('error', function() {
+    if (analysisVersion !== memberVersion || analysisId !== analysisSequence) return;
+    activeAnalyzeXhr = null;
     loadingBar.classList.remove('active');
     btnAnalyze.disabled = false;
     clearSteps();
@@ -1138,6 +1164,7 @@ function analyze() {
   });
 
   setTimeout(function() {
+    if (analysisVersion !== memberVersion || analysisId !== analysisSequence) return;
     if (loadingBar.classList.contains('active')) {
       loadingText.textContent = 'AI 正在分析舌象...';
       setStep(1, 'done');
@@ -1145,12 +1172,14 @@ function analyze() {
     }
   }, 1000);
   setTimeout(function() {
+    if (analysisVersion !== memberVersion || analysisId !== analysisSequence) return;
     if (loadingBar.classList.contains('active')) {
       setStep(2, 'done');
       setStep(3, 'active');
     }
   }, 2500);
   setTimeout(function() {
+    if (analysisVersion !== memberVersion || analysisId !== analysisSequence) return;
     if (loadingBar.classList.contains('active')) {
       setStep(3, 'done');
       setStep(4, 'active');
@@ -1189,10 +1218,7 @@ function showResults(data) {
     });
   }
 
-  document.getElementById('imgOriginal').src = previewImg.src;
-  if (data.segmented_image) {
-    document.getElementById('imgSegmented').src = 'data:image/png;base64,' + data.segmented_image;
-  }
+  window.tongueRenderImages(data, previewImg.src);
 
   var hr = data.health_report;
   if (hr) {
@@ -1248,7 +1274,7 @@ function renderAnalysisCards(hr) {
 
   cards.forEach(function(c) {
     if (!c.data) return;
-    var sev = c.data.severity || 'unknown';
+    var sev = ['normal', 'mild', 'moderate', 'severe'].indexOf(c.data.severity) >= 0 ? c.data.severity : 'unknown';
     var tagText = {
       'normal': '正常', 'mild': '轻度异常',
       'moderate': '中度异常', 'severe': '需关注', 'unknown': '未知'
@@ -1258,11 +1284,11 @@ function renderAnalysisCards(hr) {
       '<div class="analysis-card ' + sev + '">' +
         '<div class="ac-header">' +
           '<div class="ac-icon">' + c.icon + '</div>' +
-          '<span class="ac-title">' + c.label + ' · ' + (c.data.title || '-') + '</span>' +
+          '<span class="ac-title">' + c.label + ' · ' + escapeHtml((c.data.title || '-')) + '</span>' +
           '<span class="ac-tag ' + sev + '">' + tagText + '</span>' +
         '</div>' +
-        '<div class="ac-summary">' + (c.data.summary || '') + '</div>' +
-        '<div class="ac-detail">' + (c.data.detail || '') + '</div>' +
+        '<div class="ac-summary">' + escapeHtml((c.data.summary || '')) + '</div>' +
+        '<div class="ac-detail">' + escapeHtml((c.data.detail || '')) + '</div>' +
       '</div>';
 
     grid.insertAdjacentHTML('beforeend', html);
@@ -1276,31 +1302,33 @@ function showError(msg) {
 
 // ===== Members & Alerts =====
 function loadMembers() {
-  fetch('/api/v1/members')
-    .then(r => r.json())
-    .then(resp => {
-      if (resp.code !== 0 || !resp.data) return;
-      var sel = document.getElementById('memberSelect');
-      if (!sel) return;
-      sel.innerHTML = '';
-      resp.data.forEach(function(m) {
-        var opt = document.createElement('option');
-        opt.value = m.id;
-        opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : '');
-        sel.appendChild(opt);
-      });
-      var saved = sessionStorage.getItem('currentMemberId');
-      if (saved) {
-        currentMemberId = parseInt(saved);
-        sel.value = currentMemberId;
-      }
-    });
+  return fetch('/api/v1/members').then(function(r) { return r.json(); }).then(function(resp) {
+    if (resp.code !== 0 || !resp.data) return;
+    var sel = document.getElementById('memberSelect'); sel.innerHTML = '';
+    var ph = document.createElement('option'); ph.value = ''; ph.textContent = '请选择成员'; ph.disabled = true; sel.appendChild(ph);
+    resp.data.forEach(function(m) { var opt = document.createElement('option'); opt.value = m.id; opt.textContent = m.name; sel.appendChild(opt); });
+    var saved = String(currentMemberId || sessionStorage.getItem('currentMemberId') || '');
+    var valid = resp.data.some(function(m) { return String(m.id) === saved; });
+    var next = valid ? Number(saved) : 0;
+    sel.value = next || '';
+    if (next !== currentMemberId) changeMember(next);
+  });
 }
+function changeMember(id) {
+  currentMemberId = Number(id) || 0; memberVersion += 1;
+  sessionStorage.setItem('currentMemberId', currentMemberId);
+  if (activeAnalyzeXhr) { activeAnalyzeXhr.abort(); activeAnalyzeXhr = null; }
+  loadingBar.classList.remove('active'); btnAnalyze.disabled = !selectedFile;
+  results.classList.remove('active');
+}
+function onMemberChange() { changeMember(document.getElementById('memberSelect').value); }
 
 function loadAlerts() {
+  const requestedVersion = memberVersion;
   fetch('/api/v1/members/' + currentMemberId + '/alerts')
     .then(r => r.json())
     .then(resp => {
+      if (requestedVersion !== memberVersion) return;
       var card = document.getElementById('alertCard');
       var list = document.getElementById('alertList');
       list.innerHTML = '';
@@ -1313,8 +1341,8 @@ function loadAlerts() {
           div.innerHTML =
             '<div class="alert-icon">' + (iconMap[a.level] || '&#x1F4CB;') + '</div>' +
             '<div>' +
-              '<div class="alert-title">' + a.title + '</div>' +
-              '<div class="alert-text">' + a.message + '</div>' +
+              '<div class="alert-title">' + escapeHtml(a.title) + '</div>' +
+              '<div class="alert-text">' + escapeHtml(a.message) + '</div>' +
             '</div>';
           list.appendChild(div);
         });
@@ -1324,6 +1352,7 @@ function loadAlerts() {
       }
     });
 }
+loadMembers();
 </script>
 </body>
 </html>

@@ -54,6 +54,34 @@ def apply_clahe(img: Image.Image, clip_limit: float = 2.0, tile_size: int = 8) -
     return Image.fromarray(arr)
 
 
+
+def detect_color_cast(img: Image.Image) -> dict:
+    """检测图像偏色（色彩失真）程度
+
+    原理：自然光下拍摄的口腔/面部场景，RGB 三通道均值应相对均衡；
+    强偏色光源（暖黄灯、彩色 LED）会导致某通道均值显著偏离。
+
+    返回:
+      {
+        'cast_ratio': float,     通道均值最大相对偏差（0=无偏色，越大越偏）
+        'mean_r/g/b': float,     各通道均值
+        'has_cast': bool,        cast_ratio > 0.25 视为明显偏色
+      }
+    """
+    arr = np.array(img.convert('RGB')).astype(np.float32)
+    means = arr.reshape(-1, 3).mean(axis=0)
+    avg = float(means.mean())
+    if avg < 1:
+        return {'cast_ratio': 0.0, 'mean_r': 0.0, 'mean_g': 0.0, 'mean_b': 0.0, 'has_cast': False}
+    ratio = float(np.abs(means - avg).max() / avg)
+    return {
+        'cast_ratio': round(ratio, 4),
+        'mean_r': round(float(means[0]), 2),
+        'mean_g': round(float(means[1]), 2),
+        'mean_b': round(float(means[2]), 2),
+        'has_cast': ratio > 0.25,
+    }
+
 def assess_quality(img: Image.Image) -> dict:
     """评估图像质量
 

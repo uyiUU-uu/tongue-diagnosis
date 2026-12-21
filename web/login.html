@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 — 舌望家康</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #f5f0e8 0%, #e8f0ec 100%);
+    padding: 16px;
+  }
+  .card {
+    width: 340px; max-width: 100%; padding: 36px 32px; background: #fff; border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.08);
+  }
+  h1 { font-size: 22px; color: #2c4a3b; text-align: center; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: #999; text-align: center; margin-bottom: 26px; }
+  label { font-size: 13px; color: #555; display: block; margin: 14px 0 6px; }
+  input {
+    width: 100%; padding: 11px 12px; border: 1px solid #ddd; border-radius: 8px;
+    font-size: 16px; outline: none; transition: border-color .2s;
+  }
+  input:focus { border-color: #4a7c59; }
+  button {
+    width: 100%; margin-top: 24px; padding: 12px; border: none; border-radius: 8px;
+    background: #4a7c59; color: #fff; font-size: 16px; cursor: pointer; transition: background .2s;
+  }
+  button:hover { background: #3d6a4b; }
+  button:disabled { background: #aaa; cursor: not-allowed; }
+  .err { display: none; margin-top: 14px; font-size: 13px; color: #c0392b; text-align: center; }
+  .ok { display: none; margin-top: 14px; font-size: 13px; color: #27ae60; text-align: center; }
+  .switch {
+    margin-top: 18px; text-align: center; font-size: 13px; color: #666;
+  }
+  .switch a {
+    color: #4a7c59; text-decoration: none; cursor: pointer; margin-left: 4px;
+  }
+  .switch a:hover { text-decoration: underline; }
+  .hint { font-size: 12px; color: #999; margin-top: 4px; line-height: 1.5; }
+  .reverify { margin-top: 12px; background: #fff; color: #3d6a4b; border: 1px solid #4a7c59; }
+  .reverify:hover { background: #eef5ef; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>舌望家康</h1>
+  <p class="sub" id="subtitle">AI 中医舌象诊断 · 请登录</p>
+
+  <!-- 登录表单 -->
+  <form id="loginForm">
+    <label for="u">用户名</label>
+    <input id="u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label for="p">密码</label>
+    <input id="p" type="password" autocomplete="current-password" required>
+    <button id="btn" type="submit">登 录</button>
+  </form>
+
+  <!-- 注册表单 -->
+  <form id="registerForm" style="display:none;">
+    <label for="ru">用户名</label>
+    <input id="ru" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="32" placeholder="例如 tongue_123">
+    <p class="hint">3-32 个字母、数字或下划线，例如 tongue_123；不支持中文和空格</p>
+    <label for="rp">密码</label>
+    <input id="rp" type="password" autocomplete="new-password" required>
+    <p class="hint">至少 8 个字符，含字母和数字；最多 72 字节（字母和数字各占 1 字节）</p>
+    <label for="rp2">确认密码</label>
+    <input id="rp2" type="password" autocomplete="new-password" required>
+    <div id="inviteField" style="display:none;">
+      <label for="ri">邀请码</label>
+      <input id="ri" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="128" placeholder="请粘贴邀请码">
+      <p class="hint">向邀请你的朋友获取邀请码</p>
+    </div>
+    <button id="rbtn" type="submit">注 册</button>
+  </form>
+
+  <p class="err" id="err"></p>
+  <p class="ok" id="ok"></p>
+  <button type="button" class="reverify" id="reverifyBtn" style="display:none;">重新验证访问</button>
+
+  <p class="switch" id="switch">
+    <span id="switchText">没有账号？</span>
+    <a id="switchLink">立即注册</a>
+  </p>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  function loginReturnPath() {
+    var next = new URLSearchParams(location.search).get('next') || '/';
+    // 拒绝绝对地址、协议相对地址、反斜杠和可被 URL 解析器忽略的控制字符。
+    if (next.charAt(0) !== '/' || next.charAt(1) === '/' || /[\\\u0000-\u0020\u007f]/.test(next)) return '/';
+    try {
+      var target = new URL(next, location.origin);
+      var decodedPath = decodeURIComponent(target.pathname);
+      if (target.origin !== location.origin || decodedPath.indexOf('//') === 0 ||
+          /[\\\u0000-\u0020\u007f]/.test(decodedPath) || /^\/login(?:\/|$)/i.test(decodedPath)) return '/';
+      return target.pathname + target.search + target.hash;
+    } catch (_) {
+      return '/';
+    }
+  }
+
+  var returnPath = loginReturnPath();
+  if (localStorage.getItem('tongue_token')) {
+    location.replace(returnPath);
+    return;
+  }
+
+  var loginForm = document.getElementById('loginForm');
+  var registerForm = document.getElementById('registerForm');
+  var subtitle = document.getElementById('subtitle');
+  var errBox = document.getElementById('err');
+  var okBox = document.getElementById('ok');
+  var switchText = document.getElementById('switchText');
+  var switchLink = document.getElementById('switchLink');
+  var loginBtn = document.getElementById('btn');
+  var registerBtn = document.getElementById('rbtn');
+  var reverifyBtn = document.getElementById('reverifyBtn');
+  var inviteField = document.getElementById('inviteField');
+  var inviteInput = document.getElementById('ri');
+  var submitting = false;
+  var registrationPolicy = null;
+  var VERIFY_MESSAGE = '访问验证已失效或连接异常，请重新打开页面后再试';
+
+  // 用户名规则：3-32 字符，字母数字下划线
+  var USERNAME_RE = /^[A-Za-z0-9_]+$/;
+
+  function showErr(msg, needsVerification) {
+    errBox.textContent = msg || '操作失败，请重试';
+    errBox.style.display = 'block';
+    okBox.style.display = 'none';
+    reverifyBtn.style.display = needsVerification ? 'block' : 'none';
+  }
+  function showOk(msg) {
+    okBox.textContent = msg;
+    okBox.style.display = 'block';
+    errBox.style.display = 'none';
+    reverifyBtn.style.display = 'none';
+  }
+  function clearMsg() {
+    errBox.style.display = 'none';
+    okBox.style.display = 'none';
+    errBox.textContent = '';
+    okBox.textContent = '';
+    reverifyBtn.style.display = 'none';
+  }
+
+  function requestError(message, kind) {
+    var error = new Error(message);
+    error.authFailure = kind;
+    return error;
+  }
+
+  function validationMessage(detail) {
+    if (typeof detail === 'string') return detail;
+    if (!Array.isArray(detail)) return '';
+    var fields = { username: '用户名', password: '密码', confirm_password: '确认密码', invite_code: '邀请码' };
+    return detail.map(function (item) {
+      if (typeof item === 'string') return item;
+      if (!item || typeof item.msg !== 'string') return '';
+      var field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : '';
+      var label = fields[field] || '填写内容';
+      var message = item.type === 'missing' ? '请填写此项' : item.msg;
+      return label + '：' + message;
+    }).filter(Boolean).join('；');
+  }
+
+  function statusMessage(status) {
+    if (status === 401) return '用户名或密码错误，请重新输入';
+    if (status === 403) return '邀请码无效，请向邀请你的朋友获取正确的邀请码';
+    if (status === 409) return '用户名已被占用，请换一个用户名';
+    if (status === 429) return '操作过于频繁，请稍后再试';
+    if (status === 422) return '请检查用户名、密码与确认密码的填写格式';
+    return '服务暂时异常，请稍后再试';
+  }
+
+  // 总超时包括建立连接与读取响应；不自动重试可能已提交成功的 POST。
+  async function postAuth(path, payload, action) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer;
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        reject(requestError(action === 'register'
+          ? '注册等待超时，结果可能已成功，请先尝试登录；不要连续重复注册。'
+          : action === 'policy' ? '注册设置加载超时，请点击注册重试或重新打开页面。'
+          : '登录等待超时，请检查网络后重试。', 'timeout'));
+        if (controller) controller.abort();
+      }, 20000);
+    });
+    var work = (async function () {
+      var response;
+      try {
+        response = await fetch(path, {
+          method: payload === undefined ? 'GET' : 'POST', credentials: 'same-origin',
+          headers: payload === undefined ? { 'Accept': 'application/json' } : { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: payload === undefined ? undefined : JSON.stringify(payload), signal: controller ? controller.signal : undefined,
+        });
+      } catch (_) {
+        throw requestError('网络连接异常，请检查网络后重试。', 'network');
+      }
+      var expected = new URL(path, location.origin);
+      var actual;
+      try { actual = new URL(response.url || expected.href, location.origin); }
+      catch (_) { throw requestError(VERIFY_MESSAGE, 'verification'); }
+      var contentType = response.headers.get('content-type') || '';
+      if (response.redirected || actual.origin !== expected.origin || actual.pathname !== expected.pathname ||
+          !/^(?:application\/json|application\/[a-z0-9.!#$&^_+-]+\+json)(?:\s*;|\s*$)/i.test(contentType)) {
+        throw requestError(VERIFY_MESSAGE, 'verification');
+      }
+      var text;
+      try { text = await response.text(); }
+      catch (_) { throw requestError('连接中断，请检查网络后重试。', 'network'); }
+      var json;
+      try { json = JSON.parse(text); }
+      catch (_) { throw requestError(VERIFY_MESSAGE, 'verification'); }
+      if (!json || typeof json !== 'object' || Array.isArray(json)) {
+        throw requestError(VERIFY_MESSAGE, 'verification');
+      }
+      if (!response.ok || json.code !== 0) {
+        throw requestError(validationMessage(json.detail) || (typeof json.message === 'string' ? json.message : '') ||
+          statusMessage(response.status), 'api');
+      }
+      return json;
+    })();
+    try { return await Promise.race([work, timeout]); }
+    finally { clearTimeout(timer); }
+  }
+
+  function setBusy(action, busy) {
+    submitting = busy;
+    loginBtn.disabled = busy;
+    registerBtn.disabled = busy;
+    loginBtn.textContent = busy && action === 'login' ? '登录中...' : '登 录';
+    registerBtn.textContent = busy && action === 'register' ? '注册中...' : busy && action === 'policy' ? '加载注册设置...' : '注 册';
+    switchLink.style.pointerEvents = busy ? 'none' : '';
+  }
+
+  reverifyBtn.addEventListener('click', function () {
+    // 完整重新加载当前登录地址，原样保留 next。
+    if (!submitting) location.reload();
+  });
+
+  async function loadRegistrationPolicy() {
+    registrationPolicy = null;
+    var json = await postAuth('/api/v1/auth/registration-policy', undefined, 'policy');
+    if (!json.data || typeof json.data.invite_required !== 'boolean') {
+      throw requestError('注册设置暂时无法确认，请点击注册重试或重新打开页面。', 'policy');
+    }
+    registrationPolicy = json.data;
+    inviteField.style.display = registrationPolicy.invite_required ? 'block' : 'none';
+    inviteInput.required = registrationPolicy.invite_required;
+    if (!registrationPolicy.invite_required) inviteInput.value = '';
+  }
+
+  // 模式切换：true=注册，false=登录
+  function setMode(register) {
+    clearMsg();
+    if (register) {
+      loginForm.style.display = 'none';
+      registerForm.style.display = 'block';
+      subtitle.textContent = 'AI 中医舌象诊断 · 新用户注册';
+      switchText.textContent = '已有账号？';
+      switchLink.textContent = '返回登录';
+    } else {
+      loginForm.style.display = 'block';
+      registerForm.style.display = 'none';
+      subtitle.textContent = 'AI 中医舌象诊断 · 请登录';
+      switchText.textContent = '没有账号？';
+      switchLink.textContent = '立即注册';
+    }
+  }
+
+  switchLink.addEventListener('click', async function () {
+    if (submitting) return;
+    // 根据当前可见表单判断模式
+    var register = loginForm.style.display !== 'none';
+    setMode(register);
+    if (!register) return;
+    setBusy('policy', true);
+    try {
+      await loadRegistrationPolicy();
+    } catch (ex) {
+      showErr(ex.authFailure ? ex.message : '注册设置加载失败，请点击注册重试或重新打开页面。', ex.authFailure === 'verification');
+    } finally {
+      setBusy('policy', false);
+    }
+  });
+
+  // ============ 登录提交 ============
+  loginForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (submitting) return;
+    clearMsg();
+    setBusy('login', true);
+    try {
+      var json = await postAuth('/api/v1/auth/login', {
+        username: document.getElementById('u').value.trim(),
+        password: document.getElementById('p').value,
+      }, 'login');
+      if (!json.data || typeof json.data.token !== 'string' || !json.data.token) {
+        throw requestError(VERIFY_MESSAGE, 'verification');
+      }
+      localStorage.setItem('tongue_token', json.data.token);
+      localStorage.setItem('tongue_username', json.data.username);
+      location.replace(returnPath);
+    } catch (ex) {
+      showErr(ex.authFailure ? ex.message : '登录未完成，请检查网络和浏览器设置后重试。', ex.authFailure === 'verification');
+    } finally {
+      setBusy('login', false);
+    }
+  });
+
+  // ============ 注册前端校验 ============
+  function passwordUtf8Length(value) {
+    var bytes = 0;
+    for (var i = 0; i < value.length; i++) {
+      var code = value.charCodeAt(i);
+      if (code < 0x80) bytes += 1;
+      else if (code < 0x800) bytes += 2;
+      else if (code >= 0xd800 && code <= 0xdbff && i + 1 < value.length &&
+               value.charCodeAt(i + 1) >= 0xdc00 && value.charCodeAt(i + 1) <= 0xdfff) {
+        bytes += 4;
+        i++;
+      } else bytes += 3;
+    }
+    return bytes;
+  }
+
+  function validateRegister() {
+    var username = document.getElementById('ru').value.trim();
+    var password = document.getElementById('rp').value;
+    var confirm = document.getElementById('rp2').value;
+
+    if (username.length < 3 || username.length > 32) {
+      return '用户名长度需为 3-32 个字符';
+    }
+    if (!USERNAME_RE.test(username)) {
+      return '用户名只能包含字母、数字和下划线';
+    }
+    if (password.length < 8) {
+      return '密码长度至少为 8 个字符';
+    }
+    if (passwordUtf8Length(password) > 72) {
+      return '密码最多为 72 字节（字母和数字各占 1 字节，汉字通常占 3 字节），请缩短后重试';
+    }
+    if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+      return '密码需至少包含一个字母和一个数字';
+    }
+    if (confirm !== password) {
+      return '两次输入的密码不一致';
+    }
+    if (registrationPolicy && registrationPolicy.invite_required && !inviteInput.value.trim()) {
+      return '请填写邀请码，向邀请你的朋友获取';
+    }
+    return null;
+  }
+
+  // ============ 注册提交 ============
+  registerForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (submitting) return;
+    clearMsg();
+
+    var invalid = validateRegister();
+    if (invalid) { showErr(invalid); return; }
+
+    var username = document.getElementById('ru').value.trim();
+    var password = document.getElementById('rp').value;
+    var confirm = document.getElementById('rp2').value;
+
+    setBusy('register', true);
+    try {
+      if (!registrationPolicy) {
+        await loadRegistrationPolicy();
+        var policyInvalid = validateRegister();
+        if (policyInvalid) throw requestError(policyInvalid, 'api');
+      }
+      var payload = {
+        username: username, password: password, confirm_password: confirm,
+      };
+      if (registrationPolicy.invite_required) payload.invite_code = inviteInput.value.trim();
+      await postAuth('/api/v1/auth/register', payload, 'register');
+      // 先切回登录模式并填入用户名（setMode 会清空消息），再显示成功提示
+      setMode(false);
+      document.getElementById('u').value = username;
+      document.getElementById('rp').value = '';
+      document.getElementById('rp2').value = '';
+      inviteInput.value = '';
+      showOk('注册成功，请登录');
+      // 聚焦密码框方便用户直接登录
+      setTimeout(function () { document.getElementById('p').focus(); }, 0);
+    } catch (ex) {
+      showErr(ex.authFailure ? ex.message : '注册未完成，请检查网络和浏览器设置后重试。', ex.authFailure === 'verification');
+    } finally {
+      setBusy('register', false);
+    }
+  });
+})();
+</script>
+</body>
+</html>

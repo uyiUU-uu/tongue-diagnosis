@@ -1,9 +1,11 @@
-# GitHub Actions CI — 每次 push/PR 自动跑 pytest（核心逻辑层）
+# GitHub Actions CI — 每次 push/PR 自动跑 pytest（核心逻辑层）+ 安全扫描
 #
 # 策略说明：
-#   - 数据/模型权重不入库（见 .gitignore），凡依赖权重的测试已用
-#     pytest.skip("Model weights not available") 自动跳过。
+#   - 数据/模型权重不入库（见 .gitignore）；测试权重由 conftest 现场生成
+#     合成模型；真实无舌体拒诊场景另由真实权重验证。
 #   - torch 显式装 CPU 版（--index-url .../cpu），避免拉 800MB CUDA 包。
+#   - security 作业：bandit 高危问题阻断合并；pip-audit 依赖漏洞仅报告
+#     （torch 等大件常有历史 advisory，全量阻断噪音大）。
 name: tests
 
 on:
@@ -20,14 +22,56 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
           cache: pip
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Install CPU torch (fast, ~200MB)
-        run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+        run: pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytorch.org/whl/cpu
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          grep -viE "^(torch|torchvision)==" requirements-lock.txt | sed -e 's/^opencv-python==/opencv-python-headless==/' -e 's/^ultralytics==/ultralytics-opencv-headless==/' > /tmp/tongue-cpu-requirements.txt
+          pip install -r /tmp/tongue-cpu-requirements.txt
+          pip check
 
       - name: Run tests
         run: python -m pytest api/tests/ -q
+
+      - name: Check frontend state and escaping
+        run: |
+          node scripts/test_frontend_state.cjs --streamlit
+          node scripts/test_knowledge_upload.cjs
+          node scripts/test_interaction_states.cjs
+          node scripts/test_statistics_ui.cjs
+          node scripts/test_mobile_analysis.cjs
+          node scripts/test_camera_capture.cjs
+          node scripts/test_report_chat.cjs
+          node scripts/test_archive_history.cjs
+          node scripts/test_history_consent.cjs
+          node scripts/test_mobile_navigation.cjs
+
+  security:
+    name: security-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Bandit（代码安全，高危阻断）
+        run: |
+          pip install bandit
+          bandit -r api/ -lll --quiet
+
+      - name: pip-audit（依赖漏洞，仅报告不阻断）
+        continue-on-error: true
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt || true

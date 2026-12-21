@@ -6,10 +6,23 @@ from torchvision import transforms
 
 # 输入分辨率：300 提供 1.8x 像素量，更利于裂纹/齿痕等微细纹理识别
 IMG_SIZE = 300
+MULTITASK_INPUT_PROFILE = 'segmented_rgb_square_v1'
+LEGACY_INPUT_PROFILE = 'legacy_crop_photo_v0'
 
 # 舌诊数据集自定义归一化参数（由 stats.py 计算）
 TONGUE_MEAN = [0.226, 0.173, 0.170]
 TONGUE_STD  = [0.287, 0.231, 0.233]
+
+
+def get_multitask_predict_transform(img_size=IMG_SIZE):
+    """Match MultiTaskTongueDataset validation without discarding tongue edges."""
+    if not isinstance(img_size, int) or img_size <= 0:
+        raise ValueError('Classifier image size must be a positive integer')
+    return transforms.Compose([
+        transforms.Resize((img_size, img_size)),
+        transforms.ToTensor(),
+        transforms.Normalize(TONGUE_MEAN, TONGUE_STD),
+    ])
 
 
 def get_train_transform(use_normalize=True, mean=None, std=None, img_size=None):

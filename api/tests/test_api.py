@@ -12,6 +12,7 @@
     cd Tongue_diagnosis
     python -m pytest api/tests/ -v
 """
+import os
 import pytest
 import io
 import base64
@@ -212,8 +213,10 @@ class TestBoundaryCases:
         纯色图片没有明显的舌体区域，分割掩码面积应低于阈值。
         注意: 这个测试需要模型加载，标记为需要模型的集成测试。
         """
-        # 标记为需要模型的测试
+        # 标记为需要模型的测试（假权重下分割恒为全图掩码，无法验证拒诊，跳过）
         pytest.importorskip("torch")
+        if os.environ.get("TONGUE_FAKE_WEIGHTS") == "1":
+            pytest.skip("Fake weights: rejection behavior requires real model")
         try:
             from api.services.model_manager import ModelManager
             from api.services.inference_service import InferenceService, NoTongueDetectedError

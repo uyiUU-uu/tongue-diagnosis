@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script src="/auth.js"></script>
+<script src="/static/js/statistics.js?v=20261030"></script>
+<script src="/static/js/frontend.js?v=20261202-report"></script>
+<script src="/static/js/interaction-recovery.js?v=20261030-stages12"></script>
+<script src="/static/js/report-chat.js?v=20261030-stages12"></script>
+<script src="/static/js/archive-history.js?v=20261030-stages12" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>舌望家康 — AI 智能舌诊工作站</title>
@@ -524,6 +530,11 @@ body {
 .kb-item-meta { display: flex; gap: 8px; font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
 .kb-item-cat { background: rgba(188,59,42,0.1); color: var(--primary); padding: 2px 8px; border-radius: 10px; }
 .kb-item-preview { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+.kb-item-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.kb-item-actions button { min-height: 40px; padding: 8px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.kb-item-actions button:hover { border-color: var(--primary); background: rgba(188,59,42,0.06); }
+.kb-item-actions .kb-item-delete { color: #B63229; border-color: rgba(182,50,41,0.25); }
+.kb-item-actions button:disabled { opacity: 0.55; cursor: wait; }
 .kb-empty { grid-column: 1 / -1; text-align: center; padding: 48px; }
 .kb-empty .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.3; }
 .kb-empty p { color: var(--text-muted); }
@@ -698,7 +709,7 @@ body {
 .kb-editor-overlay.active { display: flex; }
 .kb-editor {
   background: var(--bg-base); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 28px; width: 560px; max-width: 90vw; position: relative;
+  border-radius: var(--radius); padding: 28px; width: 560px; max-width: 90vw; max-height: 85vh; overflow-y: auto; position: relative;
 }
 .kb-editor h3 { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
 .kb-editor textarea {
@@ -969,6 +980,7 @@ body {
     <div class="nav-item" onclick="switchTab('knowledge')"><span class="nav-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span></span> <span>知识库</span><span class="nav-kbd">5</span></div>
     <div class="nav-section-label">个人</div>
     <div class="nav-item" onclick="switchTab('profile')"><span class="nav-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span></span> <span>健康档案</span><span class="nav-kbd">6</span></div>
+    <div class="nav-item" onclick="switchTab('account')"><span class="nav-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 15v6"/><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/><path d="M12 9v.01"/></svg></span></span> <span>我的账号</span><span class="nav-kbd">7</span></div>
   </div>
   <div class="sidebar-status">
     <div class="status-row"><span class="status-dot" id="modelStatusDot"></span><span id="modelStatusText">AI 模型已加载</span></div>
@@ -999,29 +1011,20 @@ body {
           <button class="btn-secondary" onclick="switchTab('chat')"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg></span> 咨询 AI 助手</button>
         </div>
       </div>
-      <div class="health-gauge-section" id="healthGaugeSection" style="display:none">
-        <div class="gauge-circle">
-          <svg width="120" height="120">
-            <circle class="gauge-bg" cx="60" cy="60" r="52"></circle>
-            <circle class="gauge-fg" id="gaugeFg" cx="60" cy="60" r="52" stroke="#BC3B2A" stroke-dasharray="326.7" stroke-dashoffset="326.7"></circle>
-          </svg>
-          <div class="gauge-center">
-            <div class="gauge-value" id="gaugeValue">--</div>
-            <div class="gauge-unit">健康评分</div>
-          </div>
-        </div>
-        <div class="gauge-info">
-          <div class="gauge-label">基于最近舌象分析的综合评估</div>
-          <div class="gauge-status" id="gaugeStatus">暂无数据</div>
-          <div class="gauge-desc" id="gaugeDesc">完成舌诊后，此处将显示基于舌色、苔色、裂纹、齿痕四维特征的健康评分和体质倾向。</div>
-          <div class="gauge-tags" id="gaugeTags"></div>
-        </div>
+      <div class="card" id="healthGaugeSection" style="display:none;margin-bottom:20px">
+        <div class="card-title">最近舌象分析</div>
+        <div id="gaugeStatus" role="status" style="font-weight:700">暂无分析记录</div>
+        <div id="latestAnalysisDate" style="margin:8px 0;font-size:13px"></div>
+        <div id="gaugeDesc">完成分析后，这里显示最近记录与结果状态。</div>
+        <div id="gaugeTags" style="margin-top:10px"></div>
+        <button type="button" class="btn-secondary" style="margin-top:12px" onclick="switchTab('history')">查看该成员历史</button>
+        <button type="button" class="btn-secondary" style="margin-top:12px" onclick="loadHealthGauge()">刷新摘要</button>
       </div>
       <div class="stats-grid">
-        <div class="stat-card"><div class="stat-icon teal"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></div><div class="stat-value" id="dashStatCount">0</div><div class="stat-label">累计舌诊次数</div></div>
-        <div class="stat-card"><div class="stat-icon coral"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span></div><div class="stat-value" id="dashStatMembers">0</div><div class="stat-label">家庭成员</div></div>
-        <div class="stat-card"><div class="stat-icon blue"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span></div><div class="stat-value" id="dashStatLast">-</div><div class="stat-label">最近舌诊</div></div>
-        <div class="stat-card"><div class="stat-icon purple"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19.2 2.5c1 1.5.5 7-4.5 11-2.3 1.8-5 2-7.5 6.5z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></svg></span></div><div class="stat-value" id="dashStatConstitution">-</div><div class="stat-label">最近体质</div></div>
+        <div class="stat-card"><div class="stat-icon teal"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></div><div class="stat-value" id="dashStatCount">0</div><div class="stat-label">全家庭累计分析（含归档）</div></div>
+        <div class="stat-card"><div class="stat-icon coral"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span></div><div class="stat-value" id="dashStatMembers">0</div><div class="stat-label">在用家庭成员</div></div>
+        <div class="stat-card"><div class="stat-icon blue"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span></div><div class="stat-value" id="dashStatLast">-</div><div class="stat-label">家庭最近分析</div></div>
+        <div class="stat-card"><div class="stat-icon purple"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19.2 2.5c1 1.5.5 7-4.5 11-2.3 1.8-5 2-7.5 6.5z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></svg></span></div><div class="stat-value" id="dashStatConstitution">-</div><div class="stat-label">家庭最近分析提示</div></div>
       </div>
       <div class="dash-grid">
         <div class="card">
@@ -1070,14 +1073,17 @@ body {
           <input type="file" id="cameraInput" accept="image/jpeg,image/png" capture="environment" style="display:none" />
           <input type="file" id="galleryInput" accept="image/jpeg,image/png" style="display:none" />
           <div class="camera-hint" id="cameraHint" style="display:none"></div>
-          <button class="btn-primary" id="btnAnalyze" disabled onclick="analyze()" style="width:100%;margin-top:16px;">开始 AI 分析</button>
+          <label style="display:block;margin:12px 0;font-size:13px"><input type="checkbox" id="generateGradcam"> 生成解释热力图（分析时间会稍长）</label>
+<button class="btn-primary" id="btnAnalyze" disabled onclick="analyze()" style="width:100%;margin-top:16px;">开始 AI 分析</button>
+<button type="button" id="btnCancelAnalysis" style="display:none;margin-top:10px;padding:8px 12px" onclick="cancelAnalysis()">停止等待</button>
           <div class="loading-wrap" id="loadingBar"><div class="spinner"></div><div class="loading-text" id="loadingText">正在分析中...</div></div>
           <div class="loading-steps" id="loadingSteps">
             <div class="loading-step pending" id="stepUpload"><div class="ls-icon"></div>上传图片</div>
-            <div class="loading-step pending" id="stepSegment"><div class="ls-icon"></div>U-Net 舌体分割</div>
-            <div class="loading-step pending" id="stepClassify"><div class="ls-icon"></div>EfficientNet 特征分类</div>
-            <div class="loading-step pending" id="stepReport"><div class="ls-icon"></div>生成健康报告</div>
+            <div class="loading-step pending" id="stepSegment"><div class="ls-icon"></div>服务器分析</div>
+            <div class="loading-step pending" id="stepClassify"><div class="ls-icon"></div>接收结果</div>
+            <div class="loading-step pending" id="stepReport"><div class="ls-icon"></div>显示报告</div>
           </div>
+          <div id="analysisDuration" role="status" style="display:none;margin:10px 0;font-size:13px"></div>
           <div class="error-box" id="errorBox" style="display:none"></div>
         </div>
         <div class="results" id="results">
@@ -1085,7 +1091,9 @@ body {
           <div id="resultsContent" style="display:none">
             <div class="card" style="margin-bottom:16px;">
               <div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></span>舌象识别结果</div>
-              <div class="feature-grid">
+              <div id="resultMember" role="status" style="margin-bottom:8px"></div>
+              <div id="resultState" role="status" style="font-weight:700;margin-bottom:10px"></div>
+              <div class="feature-grid" id="resultFeatures">
                 <div class="feature-item"><span class="feature-label">舌色</span><div class="feature-row"><span class="feature-value" id="rColor">-</span><div class="conf-bar"><div class="conf-bar-fill" id="bColor"></div></div><span class="feature-conf" id="cColor"></span></div></div>
                 <div class="feature-item"><span class="feature-label">苔色</span><div class="feature-row"><span class="feature-value" id="rCoated">-</span><div class="conf-bar"><div class="conf-bar-fill" id="bCoated"></div></div><span class="feature-conf" id="cCoated"></span></div></div>
                 <div class="feature-item"><span class="feature-label">裂纹</span><div class="feature-row"><span class="feature-value" id="rCrack">-</span><div class="conf-bar"><div class="conf-bar-fill" id="bCrack"></div></div><span class="feature-conf" id="cCrack"></span></div></div>
@@ -1093,18 +1101,21 @@ body {
               </div>
               <div class="suggestion-box" id="suggestionBox">-</div>
               <div id="rejectedBox" style="display:none;background:rgba(192,57,43,0.08);border:1px solid rgba(192,57,43,0.2);border-radius:var(--radius-xs);padding:10px 14px;margin-top:10px;color:var(--danger);font-size:13px"></div>
+              <div id="rejectedActions" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn-primary" onclick="tongueRetakeAnalysis()">重新拍摄舌照</button><span>请保持光线均匀、舌体完整清晰。</span></div>
+              <div id="persistenceBox" role="status" style="display:none;margin-top:12px;padding:12px;border:1px solid var(--border,#ddd);border-radius:8px"><p id="persistenceMessage" style="margin:0 0 8px"></p><button type="button" class="btn-sm" id="savedHistoryButton" style="display:none;padding:8px 12px">查看本次历史</button> <button type="button" class="btn-sm" style="padding:8px 12px" onclick="tongueDownloadCurrentReport()">下载本次记录 TXT</button> <button type="button" class="btn-sm" style="padding:8px 12px" onclick="tongueOpenA4Report()">生成 A4 报告</button></div>
               <div id="warningList" style="margin-top:10px"></div>
             </div>
             <div class="card" id="alertCard" style="display:none;margin-bottom:16px;"><div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span></span>健康提醒</div><div id="alertList"></div></div>
             <div class="constitution-banner" id="constitutionBanner"><div class="cb-label">综合体质倾向</div><div class="cb-type" id="cbType">-</div><div class="cb-desc" id="cbDesc">-</div></div>
-            <div class="card" style="margin-bottom:16px;"><div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span></span>舌象特征分析</div><div class="analysis-grid" id="analysisGrid"></div></div>
-            <div class="card" style="margin-bottom:16px;">
+            <div class="card" id="analysisCard" style="margin-bottom:16px;"><div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span></span>舌象特征分析</div><div class="analysis-grid" id="analysisGrid"></div></div>
+            <div class="card" id="adviceCard" style="margin-bottom:16px;">
               <div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3V18h6v-1c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg></span></span>中医调理建议</div>
               <div class="advice-item"><div class="adv-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M3 11h18a9 9 0 0 1-18 0z"/><line x1="3" y1="11" x2="21" y2="11"/></svg></span></div><div><div class="adv-title">饮食建议</div><div class="adv-text" id="dietAdvice">-</div></div></div>
               <div class="advice-item"><div class="adv-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span></div><div><div class="adv-title">作息建议</div><div class="adv-text" id="lifestyleAdvice">-</div></div></div>
               <div class="advice-item"><div class="adv-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span></div><div><div class="adv-title">复查建议</div><div class="adv-text" id="reviewAdvice">-</div></div></div>
             </div>
-            <div class="card" id="gradcamCard" style="display:none;margin-bottom:16px;">
+            <p id="gradcamHint" style="font-size:12px;color:#777;margin:12px 0">下次分析前可勾选“生成解释热力图”，查看模型关注的区域。</p>
+<div class="card" id="gradcamCard" style="display:none;margin-bottom:16px;">
               <div class="section-title"><span class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2s4 4 4 9a4 4 0 1 1-8 0c0-2 1-4 4-9z"/></svg></span></span>AI 判断依据 (Grad-CAM)</div>
               <div class="image-row"><div class="image-box"><p>舌体原图</p><img id="imgGradcamOriginal" /></div><div class="image-box"><p>Grad-CAM 热力图</p><img id="imgGradcam" /></div></div>
               <div style="margin-top:12px;font-size:12px;color:var(--text-muted);line-height:1.6">热力图显示模型重点关注了舌体哪个区域，颜色越红表示该区域对诊断结果的贡献越大。</div>
@@ -1141,9 +1152,14 @@ body {
 
     <!-- 页面4: 知识库 -->
     <div class="page" id="page-knowledge">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+        <button type="button" class="btn-primary" onclick="kbShowEditor()">上传 TXT 文档</button>
+        <button type="button" class="btn-cancel" onclick="kbLoadDocs()">刷新文档</button>
+        <span style="font-size:13px;color:var(--text-secondary)">上传后可搜索、编辑，并供 AI 回答时参考引用。</span>
+      </div>
       <div class="kb-search-bar"><input type="text" id="kbSearchInput" placeholder="搜索中医知识..." onkeydown="if(event.key==='Enter')kbSearch()" /><button onclick="kbSearch()">搜索</button></div>
       <div class="kb-grid" id="kbList"><div class="kb-empty"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span></div><p>暂无知识文档</p><p style="font-size:12px;margin-top:4px">点击右下角 + 添加知识</p></div></div>
-      <button class="kb-fab" onclick="kbShowEditor()">+</button>
+      <button class="kb-fab" onclick="kbShowEditor()" aria-label="上传 TXT 或添加文字" title="上传 TXT 或添加文字">+</button>
     </div>
 
     <!-- 页面5: 健康档案 -->
@@ -1158,7 +1174,7 @@ body {
           <div class="card" style="margin-bottom:24px;">
             <div class="card-title">健康概览</div>
             <div class="stats-row">
-              <div class="stat-item"><div class="stat-num" id="statCount">0</div><div class="stat-label">累计舌诊</div></div>
+              <div class="stat-item"><div class="stat-num" id="statCount">0</div><div class="stat-label">该成员累计分析</div></div>
               <div class="stat-item"><div class="stat-num" id="statLast">-</div><div class="stat-label">最近舌诊</div></div>
               <div class="stat-item"><div class="stat-num" id="statConstitution">-</div><div class="stat-label">最近体质</div></div>
             </div>
@@ -1185,10 +1201,89 @@ body {
       </div>
     </div>
 
+    <!-- 页面5.5: 我的账号 -->
+    <div class="page" id="page-account">
+      <div class="profile-grid">
+        <div>
+          <!-- A. 账号信息卡片 -->
+          <div class="card" style="margin-bottom:24px;">
+            <div class="card-title">账号信息</div>
+            <div class="form-group">
+              <label class="form-label">用户名</label>
+              <input type="text" class="form-input" id="acctUsername" readonly style="background:var(--bg-input);color:var(--text-secondary);cursor:not-allowed" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">个人昵称</label>
+              <div style="display:flex;gap:8px;align-items:stretch;">
+                <input type="text" class="form-input" id="acctNickname" placeholder="留空则显示用户名" maxlength="32" style="flex:1" />
+                <button class="btn-primary" id="btnSaveNickname" onclick="saveAccountNickname()" style="width:auto;padding:0 18px;">保存</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">注册时间</label>
+              <input type="text" class="form-input" id="acctCreatedAt" readonly style="background:var(--bg-input);color:var(--text-secondary);cursor:not-allowed" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">账号角色</label>
+              <input type="text" class="form-input" id="acctRole" readonly style="background:var(--bg-input);color:var(--text-secondary);cursor:not-allowed" />
+            </div>
+          </div>
+
+          <!-- B. 修改密码卡片 -->
+          <div class="card" style="margin-bottom:24px;">
+            <div class="card-title">修改密码</div>
+            <div class="form-group">
+              <label class="form-label">当前密码</label>
+              <input type="password" class="form-input" id="acctCurPwd" placeholder="请输入当前密码" autocomplete="current-password" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">新密码</label>
+              <input type="password" class="form-input" id="acctNewPwd" placeholder="至少8个字符，含字母和数字" autocomplete="new-password" />
+              <p style="font-size:12px;color:#666;margin-top:4px;">最多 72 字节（字母和数字各占 1 字节）</p>
+            </div>
+            <div class="form-group">
+              <label class="form-label">确认新密码</label>
+              <input type="password" class="form-input" id="acctConfirmPwd" placeholder="再次输入新密码" autocomplete="new-password" />
+            </div>
+            <button class="btn-primary" id="btnChangePwd" onclick="changeAccountPassword()" style="width:100%;">提交修改</button>
+          </div>
+        </div>
+
+        <div>
+          <!-- C. 隐私与数据卡片 -->
+          <div class="card" style="margin-bottom:24px;">
+            <div class="card-title">隐私与数据</div>
+            <div class="form-group">
+              <label class="form-label">数据处理同意状态</label>
+              <div id="acctConsentBox" style="padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-input);font-size:13px;color:var(--text-secondary);line-height:1.6;">加载中...</div>
+            </div>
+            <div class="form-group" style="font-size:13px;color:var(--text-secondary);line-height:1.7;">
+              <div style="margin-bottom:6px;">· 收集舌照图像、诊断结果与成员信息用于 AI 舌象分析</div>
+              <div style="margin-bottom:6px;">· 数据通过登录鉴权控制访问，仅您本人可见</div>
+              <div>· 临时图片保留 30 分钟，诊断历史长期保留直至您主动删除</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:24px;">
+            <div class="card-title">数据管理入口</div>
+            <button class="btn-secondary" style="width:100%;margin-bottom:8px;text-align:left;" onclick="switchTab('profile')"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;margin-right:6px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span> 家庭成员管理</button>
+            <button class="btn-secondary" style="width:100%;text-align:left;" onclick="switchTab('history')"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;margin-right:6px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span> 历史诊断记录</button>
+          </div>
+
+          <!-- D. 退出登录 -->
+          <div class="card">
+            <div class="card-title">账号操作</div>
+            <button class="btn-primary" id="btnLogout" onclick="accountLogout()" style="width:100%;background:linear-gradient(135deg,#c0392b 0%,#8e2b1e 100%);"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;margin-right:6px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span> 退出登录</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- 页面6: AI 助手 -->
     <div class="page" id="page-chat">
       <div class="chat-page">
         <div class="chat-header"><div class="ch-title"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg></span> AI 中医助手</div><div class="ch-status" id="llmStatus">未连接</div></div>
+        <div id="chatReportBinding" role="status" aria-live="polite" style="padding:10px 12px;margin:0 0 12px;border:1px solid var(--border,#ddd);border-radius:10px;font-size:13px;line-height:1.6"><div id="chatReportBindingText">使用最近可用报告：请选择成员，连接后核对报告。</div><button type="button" class="btn-sm" id="chatUseLatestReport" onclick="useLatestChatReport()" style="margin-top:6px">使用最近可用报告</button></div>
         <div class="chat-messages" id="chatMessages">
           <div class="chat-welcome">
             <div class="cw-icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span></div>
@@ -1234,11 +1329,24 @@ body {
   <div class="kb-editor">
     <h3 id="kbEditorTitle">添加知识</h3>
     <input type="hidden" id="kbEditId" />
-    <div class="form-group"><label class="form-label">标题</label><input type="text" class="form-input" id="kbInputTitle" placeholder="如：湿热体质调理指南" maxlength="100" /></div>
-    <div class="form-group"><label class="form-label">分类</label><input type="text" class="form-input" id="kbInputCategory" placeholder="如：体质、舌诊、饮食" maxlength="30" /></div>
-    <div class="form-group"><label class="form-label">内容</label><textarea id="kbInputContent" placeholder="输入知识内容..."></textarea></div>
-    <div class="form-group"><label class="form-label">标签（逗号分隔）</label><input type="text" class="form-input" id="kbInputTags" placeholder="如：湿热,脾胃,调理" maxlength="100" /></div>
-    <div class="btn-row"><button class="btn-cancel" onclick="kbCloseEditor()">取消</button><button class="btn-save" onclick="kbSaveDoc()">保存</button></div>
+    <div class="form-group" id="kbCreateModeRow">
+      <label class="form-label">添加方式</label>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn-cancel" id="kbModeUpload" aria-pressed="true" onclick="kbSetMode('upload')">上传 TXT</button>
+        <button type="button" class="btn-cancel" id="kbModeText" aria-pressed="false" onclick="kbSetMode('text')">文字输入</button>
+      </div>
+    </div>
+    <div class="form-group" id="kbUploadGroup">
+      <label class="form-label" for="kbInputFile">TXT 文档</label>
+      <input type="file" class="form-input" id="kbInputFile" accept=".txt,.TXT,text/plain" oninput="kbFileChanged()" onchange="kbFileChanged()" />
+      <p id="kbFileHint" style="font-size:12px;color:#777;margin-top:6px">支持 UTF-8 / GBK 编码的 TXT 文件，最大 5 MB。</p>
+    </div>
+    <div class="form-group"><label class="form-label" id="kbTitleLabel">标题（可选，默认使用文件名）</label><input type="text" class="form-input" id="kbInputTitle" oninput="kbTitleChanged()" placeholder="如：湿热体质调理指南" maxlength="200" /></div>
+    <div class="form-group"><label class="form-label">分类</label><input type="text" class="form-input" id="kbInputCategory" placeholder="如：体质、舌诊、饮食" maxlength="100" /></div>
+    <div class="form-group" id="kbContentGroup" style="display:none"><label class="form-label">内容</label><textarea id="kbInputContent" placeholder="输入知识内容..."></textarea></div>
+    <div class="form-group"><label class="form-label">标签（逗号分隔）</label><input type="text" class="form-input" id="kbInputTags" placeholder="如：湿热,脾胃,调理" maxlength="500" /></div>
+    <p id="kbEditorError" role="alert" style="display:none;color:#c0392b;font-size:13px;margin:8px 0"></p>
+    <div class="btn-row"><button class="btn-cancel" onclick="kbCloseEditor()">取消</button><button class="btn-save" id="kbSaveButton" onclick="kbSaveDoc()">上传文档</button></div>
   </div>
 </div>
 
@@ -1279,6 +1387,16 @@ body {
 // ============================================================
 let selectedFile = null;
 let currentMemberId = 0;
+let memberVersion = 0;
+let loadedProfileMemberId = 0;
+let profileLoading = false;
+let profileLoadSequence = 0;
+let profileSaving = false;
+let activeAnalyzeXhr = null;
+let analysisSequence = 0;
+let memberListVersion = 0;
+
+let editRequestVersion = 0;
 let selectedGender = '';
 let selectedGenderModal = '';
 let avatarColors = ['#BC3B2A','#c29a5b','#6b8e6b','#c08a2e','#9c8c7b','#5e7f9a'];
@@ -1294,6 +1412,7 @@ var pageTitleMap = {
   'history': '趋势追踪 <span class="subtitle">History & Trends</span>',
   'knowledge': '知识库 <span class="subtitle">Knowledge Base</span>',
   'profile': '健康档案 <span class="subtitle">Profile</span>',
+  'account': '我的账号 <span class="subtitle">Account</span>',
   'chat': 'AI 助手 <span class="subtitle">AI Assistant</span>'
 };
 
@@ -1303,17 +1422,18 @@ var pageTitleMap = {
 function switchTab(name) {
   document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
   document.querySelectorAll('.nav-item').forEach(function(t) { t.classList.remove('active'); });
-  var pageMap = { 'chat':'page-chat', 'home':'page-home', 'diagnose':'page-diagnose', 'history':'page-history', 'knowledge':'page-knowledge', 'profile':'page-profile' };
+  var pageMap = { 'chat':'page-chat', 'home':'page-home', 'diagnose':'page-diagnose', 'history':'page-history', 'knowledge':'page-knowledge', 'profile':'page-profile', 'account':'page-account' };
   var page = document.getElementById(pageMap[name]);
   if (page) page.classList.add('active');
   var navItems = document.querySelectorAll('.sidebar-nav .nav-item');
-  var navIdx = { 'home':0, 'diagnose':1, 'chat':2, 'history':3, 'knowledge':4, 'profile':5 };
+  var navIdx = { 'home':0, 'diagnose':1, 'chat':2, 'history':3, 'knowledge':4, 'profile':5, 'account':6 };
   if (navItems[navIdx[name]]) navItems[navIdx[name]].classList.add('active');
   document.getElementById('topbarTitle').innerHTML = '<button class="sidebar-toggle-btn" onclick="toggleSidebar()" title="折叠/展开侧边栏">☰</button>' + (pageTitleMap[name] || name);
   if (name === 'home') { loadHomeRecent(); loadDashStats(); loadHealthGauge(); }
   if (name === 'history') { syncPageMemberSelect('historyMemberSelect'); loadTrend(); loadHistory(); }
   if (name === 'knowledge') kbLoadDocs();
   if (name === 'profile') { syncPageMemberSelect('profileMemberSelect'); loadProfileInfo(); loadStats(); loadFingerprint(); loadMemberList(); }
+  if (name === 'account') loadAccountPage();
   if (name === 'chat') { initChat(); }
   document.querySelector('.content-area').scrollTop = 0;
 }
@@ -1323,9 +1443,9 @@ function toggleSidebar() {
 }
 
 document.addEventListener('keydown', function(e) {
-  if (e.ctrlKey && e.key >= '1' && e.key <= '6') {
+  if (e.ctrlKey && e.key >= '1' && e.key <= '7') {
     e.preventDefault();
-    var tabs = ['home', 'diagnose', 'chat', 'history', 'knowledge', 'profile'];
+    var tabs = ['home', 'diagnose', 'chat', 'history', 'knowledge', 'profile', 'account'];
     switchTab(tabs[parseInt(e.key) - 1]);
   }
 });
@@ -1334,8 +1454,9 @@ document.addEventListener('keydown', function(e) {
 //  成员管理
 // ============================================================
 function loadMembersInto(selectId) {
-  return fetch('/api/v1/members').then(r => r.json()).then(resp => {
-    if (resp.code !== 0 || !resp.data) return;
+  var listVersion = ++memberListVersion;
+  return fetch('/api/v1/members').then(function(r) { return r.json(); }).then(function(resp) {
+    if (listVersion !== memberListVersion || resp.code !== 0 || !resp.data) return;
     var sel = document.getElementById(selectId);
     if (!sel) return;
     sel.innerHTML = '';
@@ -1343,31 +1464,96 @@ function loadMembersInto(selectId) {
     ph.value = ''; ph.textContent = '请选择成员'; ph.disabled = true;
     sel.appendChild(ph);
     resp.data.forEach(function(m) {
-      var opt = document.createElement('option');
-      opt.value = m.id;
-      opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : '');
-      sel.appendChild(opt);
+      var opt = document.createElement('option'); opt.value = m.id;
+      opt.textContent = m.name + (m.record_count ? ' (' + m.record_count + ')' : ''); sel.appendChild(opt);
     });
-    var saved = sessionStorage.getItem('currentMemberId');
-    var validIds = resp.data.map(function(m){ return String(m.id); });
-    if (saved && validIds.indexOf(saved) !== -1) {
-      currentMemberId = parseInt(saved);
-      sel.value = currentMemberId;
-    } else {
-      currentMemberId = 0;
-      sessionStorage.removeItem('currentMemberId');
-      sel.value = '';
-    }
-  });
+    var saved = String(currentMemberId || sessionStorage.getItem('currentMemberId') || '');
+    var valid = resp.data.some(function(m) { return String(m.id) === saved; });
+    var next = valid ? Number(saved) : 0;
+    sel.value = next || '';
+    changeMember(next);
+    syncPageMemberSelect('historyMemberSelect'); syncPageMemberSelect('profileMemberSelect');
+    if (window.tongueReportChat) window.tongueReportChat.deepLink(reportChatBridge());
+  }).catch(function() { showToast('成员列表加载失败，请重试', true); });
 }
 
-function onMemberChange() {
-  currentMemberId = parseInt(document.getElementById('memberSelect').value) || 0;
-  sessionStorage.setItem('currentMemberId', currentMemberId);
-  syncPageMemberSelect('historyMemberSelect');
-  syncPageMemberSelect('profileMemberSelect');
+function resetProfileForm() {
+  profileLoadSequence += 1;
+  loadedProfileMemberId = 0;
+  profileLoading = false;
+  profileSaving = false;
+  ['nickname', 'age', 'healthFocus'].forEach(function(id) {
+    var input = document.getElementById(id);
+    if (input) { input.value = ''; input.disabled = true; }
+  });
+  selectedGender = '';
+  document.querySelectorAll('#page-profile .gender-option').forEach(function(el) { el.classList.remove('selected'); });
+  var btn = document.getElementById('btnSave');
+  if (btn) { btn.disabled = true; btn.textContent = '保存档案'; }
+}
+
+function changeMember(id) {
+  id = Number(id) || 0;
+  var mainMemberSelect = document.getElementById('memberSelect');
+  if (mainMemberSelect) mainMemberSelect.value = id || '';
+  if (id === currentMemberId) { syncPageMemberSelect('historyMemberSelect'); syncPageMemberSelect('profileMemberSelect'); return; }
+  currentMemberId = id;
+  memberVersion += 1;
+  sessionStorage.setItem('currentMemberId', id);
+  lastDiagnosis = null;
+  if (window.tongueReportChat) window.tongueReportChat.reset('auto');
+  ['historyList', 'homeRecentList', 'alertList'].forEach(function(name) {
+    var list = document.getElementById(name); if (list) list.textContent = '';
+  });
+  ['trendCard', 'fingerprintCard', 'healthGaugeSection', 'alertCard'].forEach(function(name) {
+    var card = document.getElementById(name); if (card) card.style.display = 'none';
+  });
+  ['statCount', 'statLast', 'statConstitution'].forEach(function(name) {
+    var value = document.getElementById(name); if (value) value.textContent = name === 'statCount' ? '0' : '-';
+  });
+  resetProfileForm();
+  resetUpload();
+  if (activeAnalyzeXhr) { activeAnalyzeXhr.abort(); activeAnalyzeXhr = null; }
+  var loading = document.getElementById('loadingBar');
+  if (loading) loading.classList.remove('active');
+  var analyzeButton = document.getElementById('btnAnalyze');
+  if (analyzeButton) analyzeButton.disabled = !selectedFile;
+  var resultsEl = document.getElementById('results');
+  if (resultsEl) resultsEl.classList.remove('active');
+  var content = document.getElementById('resultsContent');
+  var empty = document.getElementById('resultsEmpty');
+  if (content) content.style.display = 'none';
+  if (empty) empty.style.display = 'block';
+  ['detailModal', 'modalOverlay'].forEach(function(name) {
+    var modal = document.getElementById(name);
+    if (modal) modal.classList.remove('active');
+  });
+  syncPageMemberSelect('historyMemberSelect'); syncPageMemberSelect('profileMemberSelect');
+  // A new socket gives the next member an independent conversation and ignores
+  // any tokens still arriving from the previous member's request.
+  if (chatWs) {
+    var previous = chatWs;
+    chatWs = null;
+    previous.onmessage = null; previous.onclose = null; previous.onopen = null; previous.onerror = null;
+    previous.close();
+  }
+  currentBotMsg = null;
+  var messages = document.getElementById('chatMessages');
+  if (messages) messages.textContent = '';
+  refreshCurrentMemberPage();
+}
+
+function refreshCurrentMemberPage() {
+  var active = document.querySelector('.page.active');
+  var page = active ? active.id : 'page-home';
+  if (page === 'page-profile') { loadProfileInfo(); loadStats(); loadFingerprint(); loadMemberList(); }
+  if (page === 'page-history') { loadTrend(); loadHistory(); }
+  if (page === 'page-home') { loadHomeRecent(); loadDashStats(); loadHealthGauge(); }
+  if (page === 'page-chat') initChat();
   loadAlertBadge();
 }
+
+function onMemberChange() { changeMember(document.getElementById('memberSelect').value); }
 
 function loadMemberList() {
   fetch('/api/v1/members').then(r => r.json()).then(resp => {
@@ -1385,14 +1571,15 @@ function loadMemberList() {
       var actions = '<button class="btn-sm" onclick="editMember(' + m.id + ')">编辑</button>';
       if (m.id !== 1) actions += '<button class="btn-sm danger" onclick="deleteMember(' + m.id + ')">删除</button>';
       list.insertAdjacentHTML('beforeend',
-        '<div class="member-card"><div class="member-avatar" style="background:' + color + '">' + initial + '</div>' +
-        '<div style="flex:1"><div class="member-name">' + m.name + '</div><div class="member-meta">' + (meta.join(' · ') || '暂无信息') + ' · 舌诊 ' + (m.record_count||0) + ' 次</div></div>' +
+        '<div class="member-card"><div class="member-avatar" style="background:' + color + '">' + escapeHtml(initial) + '</div>' +
+        '<div style="flex:1"><div class="member-name">' + escapeHtml(m.name) + '</div><div class="member-meta">' + escapeHtml((meta.join(' · ') || '暂无信息')) + ' · 舌诊 ' + (m.record_count||0) + ' 次</div></div>' +
         '<div class="member-actions">' + actions + '</div></div>');
     });
   });
 }
 
 function openAddModal() {
+  editRequestVersion += 1;
   document.getElementById('modalTitle').textContent = '添加家庭成员';
   document.getElementById('editMemberId').value = '';
   document.getElementById('inputName').value = '';
@@ -1404,7 +1591,11 @@ function openAddModal() {
 }
 
 function editMember(id) {
+  var editVersion = ++editRequestVersion;
+  var requestedVersion = memberVersion;
+
   fetch('/api/v1/profile?member_id=' + id).then(r => r.json()).then(resp => {
+      if (editVersion !== editRequestVersion || requestedVersion !== memberVersion) return;
     if (resp.code !== 0 || !resp.data) return;
     var m = resp.data;
     document.getElementById('modalTitle').textContent = '编辑成员';
@@ -1418,7 +1609,7 @@ function editMember(id) {
   });
 }
 
-function closeModal() { document.getElementById('modalOverlay').classList.remove('active'); }
+function closeModal() { editRequestVersion += 1; document.getElementById('modalOverlay').classList.remove('active'); }
 
 function selectGenderModal(el) {
   document.querySelectorAll('#modalOverlay .gender-option').forEach(function(e) { e.classList.remove('selected'); });
@@ -1440,18 +1631,13 @@ function saveMember() {
 }
 
 function deleteMember(id) {
-  if (!confirm('确定删除？该成员历史将归到默认成员。')) return;
+  if (!confirm('确定移除该成员？历史记录会保留原有归属。')) return;
   fetch('/api/v1/members/'+id, { method:'DELETE' }).then(r => r.json()).then(resp => {
     if (resp.code===0) { showToast('已删除'); loadMemberList(); loadAllMemberSelects(); } else showToast(resp.message||'失败',true);
   });
 }
 
-function loadAllMemberSelects() { 
-  loadMembersInto('memberSelect'); 
-  syncPageMemberSelect('historyMemberSelect');
-  syncPageMemberSelect('profileMemberSelect');
-  loadAlertBadge();
-}
+function loadAllMemberSelects() { return loadMembersInto('memberSelect'); }
 
 function syncPageMemberSelect(selectId) {
   var mainSel = document.getElementById('memberSelect');
@@ -1469,19 +1655,11 @@ function syncPageMemberSelect(selectId) {
 }
 
 function onPageMemberChange(selectId) {
-  var pageSel = document.getElementById(selectId);
-  if (!pageSel) return;
-  currentMemberId = parseInt(pageSel.value) || 0;
-  sessionStorage.setItem('currentMemberId', currentMemberId);
-  var mainSel = document.getElementById('memberSelect');
-  if (mainSel) mainSel.value = currentMemberId;
-  if (selectId === 'historyMemberSelect') { loadTrend(); loadHistory(); }
-  if (selectId === 'profileMemberSelect') { loadProfileInfo(); loadStats(); loadFingerprint(); }
+  var sel = document.getElementById(selectId);
+  if (sel) { document.getElementById('memberSelect').value = sel.value; changeMember(sel.value); }
 }
 
-// ============================================================
-//  文件上传 & 推理
-// ============================================================
+// Upload and camera bindings are shared by the page handlers below.
 var uploadZone = document.getElementById('uploadZone');
 var cameraInput = document.getElementById('cameraInput');
 var galleryInput = document.getElementById('galleryInput');
@@ -1496,18 +1674,6 @@ var errorBox = document.getElementById('errorBox');
 var results = document.getElementById('results');
 var cameraHint = document.getElementById('cameraHint');
 var cameraCheckTimer = null;
-
-cameraInput.addEventListener('change', function(e) {
-  if (cameraCheckTimer) { clearTimeout(cameraCheckTimer); cameraCheckTimer = null; }
-  if (cameraInput.files && cameraInput.files.length > 0) { cameraHint.style.display = 'none'; handleFile(cameraInput.files[0]); }
-});
-galleryInput.addEventListener('change', function(e) {
-  if (galleryInput.files && galleryInput.files.length > 0) handleFile(galleryInput.files[0]);
-});
-
-// ============================================================
-//  摄像头
-// ============================================================
 var cameraStream = null;
 var cameraFacing = 'environment';
 var capturedBlob = null;
@@ -1518,6 +1684,13 @@ var cameraPreviewImg = document.getElementById('cameraPreviewImg');
 var guideOverlay = document.getElementById('guideOverlay');
 var cameraControls = document.getElementById('cameraControls');
 var previewActions = document.getElementById('previewActions');
+cameraInput.addEventListener('change', function() {
+  if (cameraCheckTimer) { clearTimeout(cameraCheckTimer); cameraCheckTimer = null; }
+  if (cameraInput.files && cameraInput.files.length) { cameraHint.style.display = 'none'; handleFile(cameraInput.files[0]); }
+});
+galleryInput.addEventListener('change', function() {
+  if (galleryInput.files && galleryInput.files.length) handleFile(galleryInput.files[0]);
+});
 
 function openCamera() {
   cameraHint.style.display = 'none'; capturedBlob = null;
@@ -1632,6 +1805,17 @@ function switchCameraFacing() {
 function openGallery() { cameraHint.style.display = 'none'; galleryInput.value = ''; galleryInput.click(); }
 
 function resetUpload() {
+  if (typeof getConsentRecovery === 'function') getConsentRecovery().invalidate();
+  analysisSequence += 1;
+  if (activeAnalyzeXhr) { activeAnalyzeXhr.abort(); activeAnalyzeXhr = null; }
+  loadingBar.classList.remove('active');
+  window.tongueClearResultState();
+  var cancelButton = document.getElementById('btnCancelAnalysis');
+  if (cancelButton) cancelButton.style.display = 'none';
+  var steps = document.getElementById('loadingSteps');
+  if (steps) steps.classList.remove('active');
+  var duration = document.getElementById('analysisDuration');
+  if (duration) duration.style.display = 'none';
   selectedFile = null; previewImg.style.display = 'none'; previewImg.src = '';
   uploadPlaceholder.style.display = 'block'; uploadActions.style.display = 'flex';
   btnReselect.style.display = 'none'; btnAnalyze.disabled = true;
@@ -1651,14 +1835,23 @@ uploadZone.addEventListener('drop', function(e) { e.preventDefault(); uploadZone
 uploadZone.addEventListener('click', function() { openGallery(); });
 
 function handleFile(file) {
+  if (typeof getConsentRecovery === 'function') getConsentRecovery().invalidate();
   if (!file.type.match(/image\/(jpeg|png|jpg)/)) { showError('仅支持 JPG / PNG 格式图片'); return; }
   if (file.size > 10*1024*1024) { showError('文件过大，最大 10MB'); return; }
+  window.tongueClearResultState();
+  analysisSequence += 1;
+  if (activeAnalyzeXhr) { activeAnalyzeXhr.abort(); activeAnalyzeXhr = null; }
+  loadingBar.classList.remove('active');
+  var duration = document.getElementById('analysisDuration');
+  if (duration) duration.style.display = 'none';
   selectedFile = file; errorBox.style.display = 'none'; results.classList.remove('active');
   document.getElementById('resultsEmpty').style.display = 'block';
   document.getElementById('resultsContent').style.display = 'none';
   cameraHint.style.display = 'none';
   var reader = new FileReader();
+  var fileSequence = analysisSequence;
   reader.onload = function(e) {
+    if (fileSequence !== analysisSequence) return;
     previewImg.src = e.target.result; previewImg.style.display = 'block';
     uploadPlaceholder.style.display = 'none'; uploadActions.style.display = 'none'; btnReselect.style.display = 'block';
   };
@@ -1666,71 +1859,130 @@ function handleFile(file) {
   btnAnalyze.disabled = false;
 }
 
-function analyze() {
+function analyze(continuation) {
   if (!selectedFile) return;
   if (!currentMemberId) {
     showToast('请先在顶栏选择成员，再进行诊断', true);
     var ms = document.getElementById('memberSelect');
-    if (ms) { ms.style.outline = '2px solid var(--danger)'; setTimeout(function(){ ms.style.outline = ''; }, 1800); }
+    if (ms) { ms.style.outline = '2px solid #c0392b'; setTimeout(function(){ ms.style.outline = ''; }, 1800); }
     return;
   }
-  btnAnalyze.disabled = true; loadingBar.classList.add('active');
-  loadingText.textContent = '正在上传图片...'; errorBox.style.display = 'none';
+  if (typeof getConsentRecovery === 'function') getConsentRecovery().invalidate();
+  var cancelButton = document.getElementById('btnCancelAnalysis');
+  if (cancelButton) cancelButton.style.display = 'inline-block';
+  var analysisStartedAt = Date.now();
+  var duration = document.getElementById('analysisDuration');
+  if (duration) { duration.textContent = ''; duration.style.display = 'none'; }
+  btnAnalyze.disabled = true;
+  loadingBar.classList.add('active');
   var loadingSteps = document.getElementById('loadingSteps');
   loadingSteps.classList.add('active');
   resetLoadingSteps();
   setLoadingStep('stepUpload', 'active');
+  loadingText.textContent = '正在上传图片...';
+  errorBox.style.display = 'none';
   results.classList.remove('active');
   document.getElementById('resultsEmpty').style.display = 'block';
   document.getElementById('resultsContent').style.display = 'none';
+
+  var analysisVersion = memberVersion;
+  var analysisId = ++analysisSequence;
+  var wantsGradcam = continuation && typeof continuation.generateGradcam === 'boolean' ? continuation.generateGradcam : document.getElementById('generateGradcam').checked;
+  var consentRequest = { memberId: currentMemberId, memberVersion: analysisVersion, analysisId: analysisId, file: selectedFile,
+    generateGradcam: !!wantsGradcam, afterConsent: !!(continuation && continuation.afterConsent) };
   var formData = new FormData();
   formData.append('file', selectedFile);
   formData.append('member_id', currentMemberId);
+  formData.append('generate_gradcam', wantsGradcam ? 'true' : 'false');
+
   var xhr = new XMLHttpRequest();
-  xhr.upload.addEventListener('progress', function(e) {
-    if (e.lengthComputable) loadingText.textContent = '正在上传... ' + Math.round(e.loaded/e.total*100) + '%';
-  });
-  xhr.upload.addEventListener('load', function() {
-    setLoadingStep('stepUpload', 'done');
-    setLoadingStep('stepSegment', 'active');
-    loadingText.textContent = 'AI 正在分析舌象...';
-  });
-  xhr.addEventListener('load', function() {
-    setLoadingStep('stepSegment', 'done');
-    setLoadingStep('stepClassify', 'done');
-    setLoadingStep('stepReport', 'done');
+  activeAnalyzeXhr = xhr;
+  function currentAnalysis() {
+    return analysisVersion === memberVersion && analysisId === analysisSequence;
+  }
+  function stopLoading(success) {
+    activeAnalyzeXhr = null;
+    if (cancelButton) cancelButton.style.display = 'none';
     loadingBar.classList.remove('active');
     loadingSteps.classList.remove('active');
-    btnAnalyze.disabled = false;
-    if (xhr.status === 200 || xhr.status === 422 || xhr.status === 400 || xhr.status === 500) {
-      try { var resp = JSON.parse(xhr.responseText); if (resp.code === 0) showResults(resp.data); else showError(resp.message||'分析失败'); }
-      catch(e) { showError('解析响应失败'); }
-    } else { showError('请求失败 (HTTP '+xhr.status+')'); }
+    btnAnalyze.disabled = !selectedFile;
+    if (success) {
+      ['stepUpload','stepSegment','stepClassify','stepReport'].forEach(function(id) { setLoadingStep(id, 'done'); });
+      loadingText.textContent = '分析完成！';
+    } else {
+      resetLoadingSteps();
+      loadingText.textContent = '分析未完成';
+    }
+  }
+  function fail(message) {
+    if (!currentAnalysis()) return;
+    stopLoading(false);
+    showError(message);
+  }
+  xhr.upload.addEventListener('progress', function(e) { if (currentAnalysis() && e.lengthComputable) {
+    var pct = Math.round(e.loaded/e.total*100);
+    loadingText.textContent = '正在上传图片 ' + pct + '%';
+  }});
+  xhr.upload.addEventListener('load', function() {
+    if (!currentAnalysis()) return;
+    setLoadingStep('stepUpload', 'done');
+    setLoadingStep('stepSegment', 'active');
+    loadingText.textContent = '图片已发送，等待服务器分析结果...';
+  });
+  xhr.addEventListener('load', function() {
+    if (!currentAnalysis()) return;
+    var response;
+    try { response = JSON.parse(xhr.responseText); }
+    catch (_) { fail('服务器响应异常 (HTTP ' + xhr.status + ')，请稍后再试'); return; }
+    if (xhr.status === 200 && response && response.code === 0 && response.data) {
+      stopLoading(true);
+      showResults(response.data);
+      showAnalysisDuration(xhr, Math.max(0, Date.now() - analysisStartedAt));
+      return;
+    }
+    stopLoading(false);
+    if (xhr.status === 403 && response && handleConsentError(response, consentRequest)) {
+      showError(response.message || '需要先同意数据处理条款');
+      return;
+    }
+    showError(response && (response.message || (typeof response.detail === 'string' ? response.detail : '')) ||
+      '请求失败 (HTTP ' + xhr.status + ')');
   });
   xhr.addEventListener('error', function() {
-    loadingBar.classList.remove('active'); loadingSteps.classList.remove('active'); btnAnalyze.disabled = false; showError('网络错误，请检查服务');
+    fail('网络连接中断，请检查网络后重试');
   });
-  setTimeout(function() {
-    if (loadingBar.classList.contains('active')) {
-      if (document.getElementById('stepSegment').classList.contains('active')) {
-        setLoadingStep('stepSegment', 'done');
-        setLoadingStep('stepClassify', 'active');
-        loadingText.textContent = 'EfficientNet 正在分类...';
-      }
-    }
-  }, 2500);
-  setTimeout(function() {
-    if (loadingBar.classList.contains('active')) {
-      if (document.getElementById('stepClassify').classList.contains('active')) {
-        setLoadingStep('stepClassify', 'done');
-        setLoadingStep('stepReport', 'active');
-        loadingText.textContent = '正在生成健康报告...';
-      }
-    }
-  }, 4000);
-  xhr.open('POST', '/api/v1/tongue/analyze');
-  xhr.send(formData);
+  xhr.addEventListener('timeout', function() {
+    fail('等待超过 2 分钟，请检查网络；可先在历史记录确认结果，再决定是否重试');
+  });
+  xhr.addEventListener('abort', function() {
+    fail('已停止等待。服务器可能仍在处理，请先查看历史记录，避免重复提交。');
+  });
+  try {
+    xhr.open('POST', '/api/v1/tongue/analyze');
+    xhr.timeout = 120000;
+    xhr.send(formData);
+  } catch (_) { fail('未能发送分析请求，请检查网络后重试'); }
 }
+
+function cancelAnalysis() {
+  if (typeof getConsentRecovery === 'function') getConsentRecovery().invalidate(); if (activeAnalyzeXhr) activeAnalyzeXhr.abort(); }
+
+function showAnalysisDuration(xhr, elapsedMs) {
+  var duration = document.getElementById('analysisDuration');
+  if (!duration || !Number.isFinite(elapsedMs) || elapsedMs < 0) return;
+  var message = '本次用时 ' + (elapsedMs / 1000).toFixed(1) + ' 秒';
+  var header = xhr.getResponseHeader ? xhr.getResponseHeader('Server-Timing') || '' : '';
+  var timing = /(?:^|,)\s*pipeline\s*;\s*dur=(\d+(?:\.\d+)?)(?=\s*(?:,|$))/i.exec(header);
+  if (timing) {
+    var serverMs = Number(timing[1]);
+    if (Number.isFinite(serverMs) && serverMs <= elapsedMs + 50) {
+      message += ' · 电脑处理 ' + (serverMs / 1000).toFixed(1) + ' 秒';
+    }
+  }
+  duration.textContent = message;
+  duration.style.display = 'block';
+}
+
 
 function resetLoadingSteps() {
   ['stepUpload','stepSegment','stepClassify','stepReport'].forEach(function(id) {
@@ -1756,16 +2008,10 @@ function showResults(data) {
   if (data.rejected) { rejBox.style.display = 'block'; rejBox.textContent = data.suggestion || '诊断置信度过低'; } else { rejBox.style.display = 'none'; }
   var wl = document.getElementById('warningList'); wl.innerHTML = '';
   if (data.warnings && data.warnings.length > 0) { data.warnings.forEach(function(w) { var d = document.createElement('div'); d.className='warning-item'; d.textContent=w; wl.appendChild(d); }); }
-  document.getElementById('imgOriginal').src = previewImg.src;
-  if (data.segmented_image) document.getElementById('imgSegmented').src = 'data:image/png;base64,' + data.segmented_image;
-  var gradcamCard = document.getElementById('gradcamCard');
-  if (data.gradcam_image) {
-    document.getElementById('imgGradcamOriginal').src = data.segmented_image ? ('data:image/png;base64,' + data.segmented_image) : previewImg.src;
-    document.getElementById('imgGradcam').src = 'data:image/png;base64,' + data.gradcam_image;
-    gradcamCard.style.display = 'block';
-  } else { gradcamCard.style.display = 'none'; }
+  window.tongueRenderImages(data, previewImg.src);
+
   var hr = data.health_report;
-  if (hr) {
+  if (hr && !data.rejected) {
     document.getElementById('cbType').textContent = hr.constitution.type || '-';
     document.getElementById('cbDesc').textContent = hr.constitution.description || '-';
     renderAnalysisCards(hr);
@@ -1774,7 +2020,16 @@ function showResults(data) {
     document.getElementById('reviewAdvice').textContent = hr.review_advice || '-';
   }
   results.classList.add('active');
-  loadAlerts(); loadAllMemberSelects(); updateChatContext(data); loadHealthGauge();
+  window.tongueApplyResultState(data);
+  window.tongueRenderPersistence(data, {
+    memberId: currentMemberId,
+    openHistory: function(historyId, memberId) {
+      if (Number(currentMemberId) !== memberId) { showToast('请先选择这份记录所属的成员', true); return; }
+      switchTab('history'); showDetail(historyId);
+    }
+  });
+  if (!data.rejected) loadAlerts();
+  loadAllMemberSelects(); updateChatContext(data); loadHealthGauge();
 }
 
 function renderAnalysisCards(hr) {
@@ -1782,11 +2037,11 @@ function renderAnalysisCards(hr) {
   var cards = [ {icon:'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C8 2 5 5 5 9c0 4 2 7 4 9 .5.5 1 1 2 1s1.5-.5 2-1c2-2 4-5 4-9 0-4-3-7-7-7z"/><path d="M8 12c0 2 1 4 4 4s4-2 4-4"/></svg></span>',data:hr.color_analysis,label:'舌色'}, {icon:'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg></span>',data:hr.coated_analysis,label:'苔色'}, {icon:'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/></svg></span>',data:hr.crack_analysis,label:'裂纹'}, {icon:'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2C7 2 5 6 5 10c0 3 1 5 2 8 1 2 2 4 3 4s2-2 2-4 1-4 2-4 1 2 2 4 2 4 3 4c1 0 2-2 3-4 1-3 2-5 2-8 0-4-2-8-7-8z"/></svg></span>',data:hr.indent_analysis,label:'齿痕'} ];
   cards.forEach(function(c) {
     if (!c.data) return;
-    var sev = c.data.severity || 'unknown';
+    var sev = ['normal', 'mild', 'moderate', 'severe'].indexOf(c.data.severity) >= 0 ? c.data.severity : 'unknown';
     var tagText = {'normal':'正常','mild':'轻度异常','moderate':'中度异常','severe':'需关注','unknown':'未知'}[sev] || sev;
     grid.insertAdjacentHTML('beforeend',
-      '<div class="analysis-card '+sev+'"><div class="ac-header"><span class="ac-icon">'+c.icon+'</span><span class="ac-title">'+c.label+' · '+(c.data.title||'-')+'</span><span class="ac-tag '+sev+'">'+tagText+'</span></div>' +
-      '<div class="ac-summary">'+(c.data.summary||'')+'</div><div class="ac-detail">'+(c.data.detail||'')+'</div></div>');
+      '<div class="analysis-card '+sev+'"><div class="ac-header"><span class="ac-icon">'+c.icon+'</span><span class="ac-title">'+c.label+' · '+escapeHtml((c.data.title||'-'))+'</span><span class="ac-tag '+sev+'">'+tagText+'</span></div>' +
+      '<div class="ac-summary">'+escapeHtml((c.data.summary||''))+'</div><div class="ac-detail">'+escapeHtml((c.data.detail||''))+'</div></div>');
   });
 }
 
@@ -1802,14 +2057,20 @@ function setFeature(key, info) {
 function showError(msg) { errorBox.textContent = msg; errorBox.style.display = 'block'; }
 
 function loadAlerts() {
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  if (!requestedMember) { document.getElementById('alertCard').style.display = 'none'; return; }
+
   fetch('/api/v1/members/'+currentMemberId+'/alerts').then(r => r.json()).then(resp => {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
+      if (window.tongueCurrentResultRejected) { document.getElementById('alertCard').style.display = 'none'; return; }
     var card = document.getElementById('alertCard');
     var list = document.getElementById('alertList'); list.innerHTML = '';
     if (resp.code === 0 && resp.data && resp.data.length > 0) {
       var iconMap = {'warning':'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>','severe':'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>','info':'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>'};
       resp.data.forEach(function(a) {
         list.insertAdjacentHTML('beforeend',
-          '<div class="alert-box '+(a.level||'info')+'"><div class="alert-icon">'+(iconMap[a.level]||'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>')+'</div><div><div class="alert-title">'+a.title+'</div><div class="alert-text">'+a.message+'</div></div></div>');
+          '<div class="alert-box '+(a.level||'info')+'"><div class="alert-icon">'+(iconMap[a.level]||'<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>')+'</div><div><div class="alert-title">'+escapeHtml(a.title)+'</div><div class="alert-text">'+escapeHtml(a.message)+'</div></div></div>');
       });
       card.style.display = 'block';
     } else { card.style.display = 'none'; }
@@ -1820,23 +2081,32 @@ function loadAlerts() {
 //  首页统计
 // ============================================================
 function loadDashStats() {
-  fetch('/api/v1/history?limit=999').then(r => r.json()).then(resp => {
-    if (resp.code === 0 && resp.data) {
-      var list = resp.data;
-      document.getElementById('dashStatCount').textContent = list.length;
-      if (list.length > 0) {
-        document.getElementById('dashStatLast').textContent = list[0].created_at ? list[0].created_at.substring(5,10) : '-';
-        document.getElementById('dashStatConstitution').textContent = list[0].constitution || '-';
-      }
-    }
+  var stats = window.tongueLoadStatistics({
+    countId: 'dashStatCount', lastId: 'dashStatLast', constitutionId: 'dashStatConstitution'
   });
-  fetch('/api/v1/members').then(r => r.json()).then(resp => {
-    if (resp.code === 0 && resp.data) document.getElementById('dashStatMembers').textContent = resp.data.length;
+  var members = document.getElementById('dashStatMembers');
+  fetch('/api/v1/members').then(function(response) {
+    if (response.ok === false) throw new Error('members request failed');
+    return response.json();
+  }).then(function(resp) {
+    if (!resp || resp.code !== 0 || !Array.isArray(resp.data)) throw new Error('invalid members response');
+    members.textContent = resp.data.length;
+    members.title = '当前账号的在用家庭成员';
+  }).catch(function() {
+    members.textContent = '--';
+    members.title = '成员数量加载失败，请重新打开工作台重试';
+    if (typeof showToast === 'function') showToast('成员数量加载失败，请重新打开工作台重试', true);
   });
+  return stats;
 }
 
 function loadHomeRecent() {
-  fetch('/api/v1/history?limit=5').then(r => r.json()).then(resp => {
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  if (!requestedMember) { document.getElementById('homeRecentCard').style.display = 'none'; return; }
+
+  fetch('/api/v1/history?limit=5&member_id=' + currentMemberId).then(r => r.json()).then(resp => {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
     var card = document.getElementById('homeRecentCard');
     var list = document.getElementById('homeRecentList');
     if (resp.code !== 0 || !resp.data || resp.data.length === 0) { card.style.display = 'none'; return; }
@@ -1845,68 +2115,53 @@ function loadHomeRecent() {
       var tags = [item.color_name, item.coated_name, item.crack_name, item.indent_name].filter(Boolean).join(' · ');
       list.insertAdjacentHTML('beforeend',
         '<div class="recent-item" onclick="switchTab(\'history\')">' +
-        (item.image_url ? '<img class="recent-thumb" src="'+item.image_url+'" onerror="this.style.display=\'none\'" />' : '<div class="recent-thumb"></div>') +
-        '<div class="recent-info"><div class="recent-date">'+item.created_at+'</div><div class="recent-tags">'+tags+'</div></div><div class="recent-arrow"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><polyline points="9 18 15 12 9 6"/></svg></span></div></div>');
+        (item.image_url ? '<img class="recent-thumb" src="'+escapeHtml(window.tongueImgUrl(item.image_url))+'" onerror="this.style.display=\'none\'" />' : '<div class="recent-thumb"></div>') +
+        '<div class="recent-info"><div class="recent-date">'+escapeHtml(item.created_at)+'</div><div class="recent-tags">'+escapeHtml(tags)+'</div></div><div class="recent-arrow"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><polyline points="9 18 15 12 9 6"/></svg></span></div></div>');
     });
   });
 }
 
 function loadHealthGauge() {
-  fetch('/api/v1/history?limit=1').then(r => r.json()).then(resp => {
-    var section = document.getElementById('healthGaugeSection');
-    if (resp.code !== 0 || !resp.data || resp.data.length === 0) {
-      section.style.display = 'none'; return;
-    }
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  var section = document.getElementById('healthGaugeSection');
+  if (!requestedMember) { section.style.display = 'none'; return; }
+  return fetch('/api/v1/history?limit=1&member_id=' + requestedMember).then(function(r) {
+    if (!r.ok) throw new Error('摘要请求失败');
+    return r.json();
+  }).then(function(resp) {
+    if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
+    if (resp.code !== 0 || !Array.isArray(resp.data)) throw new Error('摘要响应异常');
+    section.style.display = 'block';
     var latest = resp.data[0];
-    section.style.display = 'flex';
-    var score = 75;
-    var hasAbnormal = false;
-    var features = [];
-    if (latest.crack_raw && latest.crack_raw !== 'normal') { score -= 12; hasAbnormal = true; features.push('裂纹'); }
-    if (latest.indent_raw && latest.indent_raw !== 'normal') { score -= 8; hasAbnormal = true; features.push('齿痕'); }
-    if (latest.color_raw && latest.color_raw !== 'red') { score -= 8; hasAbnormal = true; features.push('舌色异常'); }
-    if (latest.coated_raw && latest.coated_raw === 'nocoated') { score -= 6; hasAbnormal = true; features.push('无苔'); }
-    else if (latest.coated_raw && latest.coated_raw !== 'white') { score -= 5; hasAbnormal = true; features.push('苔色异常'); }
-    score = Math.max(30, Math.min(100, score));
-    var statusText, statusColor, descText;
-    if (score >= 80) { statusText = '舌象良好'; statusColor = '#6b8e6b'; descText = '舌象特征基本正常，继续保持良好的生活习惯。'; }
-    else if (score >= 60) { statusText = '轻度偏颇'; statusColor = '#c08a2e'; descText = '舌象存在轻度异常，建议关注饮食与作息调理。'; }
-    else { statusText = '需要关注'; statusColor = '#c0392b'; descText = '舌象存在明显异常，建议进行专业中医咨询。'; }
-    var gaugeValue = document.getElementById('gaugeValue');
-    gaugeValue.textContent = score; gaugeValue.style.color = statusColor;
-    document.getElementById('gaugeStatus').textContent = statusText;
-    document.getElementById('gaugeStatus').style.color = statusColor;
-    document.getElementById('gaugeDesc').textContent = descText;
-    var gaugeFg = document.getElementById('gaugeFg');
-    var circumference = 2 * Math.PI * 52;
-    gaugeFg.setAttribute('stroke-dasharray', circumference);
-    gaugeFg.setAttribute('stroke-dashoffset', circumference * (1 - score / 100));
-    gaugeFg.setAttribute('stroke', statusColor);
-    var tagsEl = document.getElementById('gaugeTags');
-    tagsEl.innerHTML = '';
-    if (latest.constitution) {
-      var tag = document.createElement('span'); tag.className = 'gauge-tag';
-      tag.innerHTML = '<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19.2 2.5c1 1.5.5 7-4.5 11-2.3 1.8-5 2-7.5 6.5z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></svg></span> ' + latest.constitution; tagsEl.appendChild(tag);
+    document.getElementById('gaugeTags').textContent = '';
+    document.getElementById('latestAnalysisDate').textContent = latest ? (latest.created_at || '') : '';
+    document.getElementById('gaugeStatus').textContent = latest ? (latest.rejected ? '最近一次信息不足，建议重拍' : '最近分析已保存 · 仅供辅助参考') : '暂无分析记录';
+    document.getElementById('gaugeDesc').textContent = latest && latest.rejected ? '本次未形成可参考结论，未纳入变化趋势。可在历史中查看并重新拍摄。' : (latest ? '以下为最近一次模型观察，尚未经专业确认。' : '选择该成员的舌照后开始分析。');
+    if (latest && !latest.rejected) {
+      var tags = ['color_name','coated_name','crack_name','indent_name'].map(function(key) { return latest[key]; }).filter(Boolean);
+      document.getElementById('gaugeTags').textContent = tags.join(' · ');
     }
-    if (features.length > 0) {
-      features.forEach(function(f) {
-        var tag = document.createElement('span'); tag.className = 'gauge-tag';
-        tag.style.color = 'var(--warning)'; tag.textContent = '⚠ ' + f; tagsEl.appendChild(tag);
-      });
-    } else {
-      var tag = document.createElement('span'); tag.className = 'gauge-tag';
-      tag.style.color = 'var(--success)'; tag.textContent = '✓ 各项正常'; tagsEl.appendChild(tag);
-    }
+  }).catch(function() {
+    if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
+    section.style.display = 'block';
+    document.getElementById('gaugeStatus').textContent = '最近分析摘要加载失败';
+    document.getElementById('gaugeDesc').textContent = '请点击“刷新摘要”重试；已有记录不会因此删除。';
+    document.getElementById('gaugeTags').textContent = '';
+    document.getElementById('latestAnalysisDate').textContent = '';
   });
 }
-
 function loadAlertBadge() {
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+
   if (!currentMemberId) {
     var badge = document.getElementById('historyBadge');
     if (badge) badge.style.display = 'none';
     return;
   }
   fetch('/api/v1/members/'+currentMemberId+'/alerts').then(r => r.json()).then(resp => {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
     var badge = document.getElementById('historyBadge');
     if (!badge) return;
     if (resp.code === 0 && resp.data && resp.data.length > 0) {
@@ -1925,7 +2180,12 @@ function loadAlertBadge() {
 //  历史趋势
 // ============================================================
 function loadTrend() {
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  if (!requestedMember) { document.getElementById('trendCard').style.display = 'none'; return; }
+
   fetch('/api/v1/trend?limit=20&member_id='+currentMemberId).then(r => r.json()).then(resp => {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
     if (resp.code !== 0 || !resp.data || resp.data.length === 0) { document.getElementById('trendCard').style.display='none'; return; }
     document.getElementById('trendCard').style.display = 'block';
     renderTrend('trendColor', resp.data, 'color_raw', 'color_conf', COLOR_MAP);
@@ -1943,56 +2203,45 @@ function renderTrend(containerId, data, rawKey, confKey, map) {
     var date = item.created_at ? item.created_at.substring(5,10) : '';
     var height = Math.max(10, conf*48);
     c.insertAdjacentHTML('beforeend',
-      '<div class="trend-bar-group"><div class="trend-bar" style="height:'+height+'px;background:'+info.color+'" title="'+info.label+' '+Math.round(conf*100)+'%"></div>' +
-      '<div class="trend-bar-value">'+Math.round(conf*100)+'%</div><div class="trend-bar-date">'+date+'</div></div>');
+      '<div class="trend-bar-group"><div class="trend-bar" style="height:'+height+'px;background:'+info.color+'" title="'+escapeHtml(info.label)+' '+Math.round(conf*100)+'%"></div>' +
+      '<div class="trend-bar-value">'+Math.round(conf*100)+'%</div><div class="trend-bar-date">'+escapeHtml(date)+'</div></div>');
   });
 }
 
 function loadHistory() {
-  fetch('/api/v1/history?limit=50&member_id='+currentMemberId).then(r => r.json()).then(resp => {
-    var list = document.getElementById('historyList');
-    if (resp.code !== 0 || !resp.data || resp.data.length === 0) {
-      list.innerHTML = '<div class="empty-state"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span></div><p>暂无舌诊记录</p><a class="btn-link" onclick="switchTab(\'diagnose\')">去上传舌照</a></div>'; return;
-    }
-    list.innerHTML = '';
-    resp.data.forEach(function(item) {
-      var tags = '';
-      if (item.color_name) tags += '<span class="history-tag">'+item.color_name+'</span>';
-      if (item.coated_name) tags += '<span class="history-tag">'+item.coated_name+'</span>';
-      if (item.crack_name) tags += '<span class="history-tag">'+item.crack_name+'</span>';
-      if (item.indent_name) tags += '<span class="history-tag">'+item.indent_name+'</span>';
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  return window.tongueLoadHistory({
+    memberId: requestedMember, scopeVersion: requestedVersion,
+    isCurrent: function() { return requestedVersion === memberVersion && requestedMember === currentMemberId; },
+    render: function(records, list) {
+      records.forEach(function(item) {
+      var tags = item.rejected ? '<span class="history-tag">信息不足 · 建议重拍</span>' : '';
+      if (!item.rejected && item.color_name) tags += '<span class="history-tag">'+escapeHtml(item.color_name)+'</span>';
+      if (!item.rejected && item.coated_name) tags += '<span class="history-tag">'+escapeHtml(item.coated_name)+'</span>';
+      if (!item.rejected && item.crack_name) tags += '<span class="history-tag">'+escapeHtml(item.crack_name)+'</span>';
+      if (!item.rejected && item.indent_name) tags += '<span class="history-tag">'+escapeHtml(item.indent_name)+'</span>';
       list.insertAdjacentHTML('beforeend',
         '<div class="history-item" onclick="showDetail('+item.id+')">' +
-        (item.image_url ? '<img class="history-thumb" src="'+item.image_url+'" onerror="this.style.display=\'none\'" />' : '<div class="history-thumb"></div>') +
-        '<div class="history-info"><div class="history-date">'+item.created_at+'</div><div class="history-tags">'+tags+'</div><div class="history-constitution">'+(item.constitution?'体质：'+item.constitution:'')+'</div></div>' +
+        (item.image_url ? '<img class="history-thumb" src="'+escapeHtml(window.tongueImgUrl(item.image_url))+'" onerror="this.style.display=\'none\'" />' : '<div class="history-thumb"></div>') +
+        '<div class="history-info"><div class="history-date">'+escapeHtml(item.created_at)+'</div><div class="history-tags">'+tags+'</div><div class="history-constitution">'+(!item.rejected && item.constitution?'体质：'+escapeHtml(item.constitution):'')+'</div></div>' +
         '<button class="history-delete" onclick="event.stopPropagation();deleteRecord('+item.id+')">删除</button></div>');
     });
+    }
   });
 }
 
 function showDetail(id) {
-  fetch('/api/v1/history/'+id).then(r => r.json()).then(resp => {
-    if (resp.code !== 0 || !resp.data) return;
-    var d = resp.data;
-    var tags = '';
-    ['color','coated','crack','indent'].forEach(function(dim) {
-      if (d[dim+'_name']) tags += '<span class="history-tag">'+d[dim+'_name']+' ('+Math.round(d[dim+'_conf']*100)+'%)</span>';
-    });
-    var html = '<div style="font-size:18px;font-weight:700;margin-bottom:12px">'+d.created_at+'</div>';
-    html += '<div class="history-tags" style="margin-bottom:12px">'+tags+'</div>';
-    if (d.constitution) html += '<div style="font-size:14px;margin-bottom:12px">体质倾向：<strong>'+d.constitution+'</strong></div>';
-    html += '<div class="suggestion-box">'+(d.suggestion||'暂无')+'</div>';
-    if (d.health_report && d.health_report.diet_advice) {
-      var hr = d.health_report;
-      if (hr.diet_advice) html += '<div style="margin-top:12px;font-size:13px;color:var(--text-secondary)"><strong><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M3 11h18a9 9 0 0 1-18 0z"/><line x1="3" y1="11" x2="21" y2="11"/></svg></span> 饮食建议：</strong>'+hr.diet_advice+'</div>';
-      if (hr.lifestyle_advice) html += '<div style="margin-top:8px;font-size:13px;color:var(--text-secondary)"><strong><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span> 作息建议：</strong>'+hr.lifestyle_advice+'</div>';
-      if (hr.review_advice) html += '<div style="margin-top:8px;font-size:13px;color:var(--text-secondary)"><strong><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span> 复查建议：</strong>'+hr.review_advice+'</div>';
-    }
-    html += '<div style="margin-top:16px;text-align:center;font-size:11px;color:var(--text-muted)">数据仅本地保存</div>';
-    document.getElementById('detailBody').innerHTML = html;
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  fetch('/api/v1/history/' + id).then(function(r) { return r.json(); }).then(function(resp) {
+    if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
+    if (resp.code !== 0 || !resp.data || Number(resp.data.member_id) !== requestedMember) return;
+    document.getElementById('detailBody').innerHTML = window.tongueHistoryDetailHtml(resp.data);
     document.getElementById('detailModal').classList.add('active');
   });
 }
+
 function closeDetail() { document.getElementById('detailModal').classList.remove('active'); }
 
 function deleteRecord(id) {
@@ -2004,41 +2253,80 @@ function deleteRecord(id) {
 //  档案 & 指纹
 // ============================================================
 function loadProfileInfo() {
-  fetch('/api/v1/profile?member_id='+currentMemberId).then(r => r.json()).then(resp => {
-    if (resp.code === 0 && resp.data) {
+  resetProfileForm();
+  if (!currentMemberId) return Promise.resolve();
+  var requestedMember = currentMemberId;
+  var requestedVersion = memberVersion;
+  var requestedProfile = profileLoadSequence;
+  profileLoading = true;
+  var btn = document.getElementById('btnSave');
+  btn.textContent = '档案加载中...';
+  return fetch('/api/v1/profile?member_id=' + requestedMember)
+    .then(function(r) { return r.json(); })
+    .then(function(resp) {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId || requestedProfile !== profileLoadSequence) return;
+      if (resp.code !== 0 || !resp.data) { showToast('档案加载失败，请重新选择成员', true); return; }
       var d = resp.data;
       document.getElementById('nickname').value = d.nickname || d.name || '';
-      document.getElementById('age').value = d.age || '';
+      document.getElementById('age').value = d.age == null ? '' : d.age;
       document.getElementById('healthFocus').value = d.health_focus || '';
       selectedGender = d.gender || '';
       document.querySelectorAll('#page-profile .gender-option').forEach(function(el) { el.classList.toggle('selected', el.dataset.val === selectedGender); });
-    }
-  });
+      loadedProfileMemberId = requestedMember;
+      ['nickname', 'age', 'healthFocus'].forEach(function(id) { document.getElementById(id).disabled = false; });
+    })
+    .catch(function() {
+      if (requestedVersion === memberVersion && requestedProfile === profileLoadSequence) showToast('档案加载失败，请重试', true);
+    })
+    .finally(function() {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId || requestedProfile !== profileLoadSequence) return;
+      profileLoading = false;
+      btn.textContent = '保存档案';
+      btn.disabled = loadedProfileMemberId !== currentMemberId;
+    });
 }
 
 function saveProfile() {
-  var data = { name: document.getElementById('nickname').value.trim()||'未命名', nickname: document.getElementById('nickname').value.trim(), age: parseInt(document.getElementById('age').value)||null, gender: selectedGender, health_focus: document.getElementById('healthFocus').value.trim() };
-  var btn = document.getElementById('btnSave'); btn.disabled = true; btn.textContent = '保存中...';
-  fetch('/api/v1/profile?member_id='+currentMemberId, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) }).then(r => r.json()).then(resp => {
-    btn.disabled=false; btn.textContent='保存档案'; showToast(resp.code===0?'保存成功':'保存失败', resp.code!==0);
-  });
+  if (!currentMemberId || profileLoading || profileSaving || loadedProfileMemberId !== currentMemberId) {
+    showToast('请等待当前成员的档案加载完成', true); return;
+  }
+  var savedMember = loadedProfileMemberId;
+  var savedVersion = memberVersion;
+  var data = { name: document.getElementById('nickname').value.trim() || '未命名', nickname: document.getElementById('nickname').value.trim(), age: parseInt(document.getElementById('age').value) || null, gender: selectedGender, health_focus: document.getElementById('healthFocus').value.trim() };
+  var btn = document.getElementById('btnSave');
+  profileSaving = true; btn.disabled = true; btn.textContent = '保存中...';
+  return fetch('/api/v1/profile?member_id=' + savedMember, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    .then(function(r) { return r.json(); })
+    .then(function(resp) {
+      if (savedVersion !== memberVersion || savedMember !== currentMemberId) return;
+      showToast(resp.code === 0 ? '保存成功' : '保存失败', resp.code !== 0);
+      if (resp.code === 0) loadAllMemberSelects();
+    })
+    .catch(function() { if (savedVersion === memberVersion) showToast('保存失败，请重试', true); })
+    .finally(function() {
+      if (savedVersion !== memberVersion || savedMember !== currentMemberId) return;
+      profileSaving = false; btn.textContent = '保存档案';
+      btn.disabled = profileLoading || loadedProfileMemberId !== currentMemberId;
+    });
 }
 
 function loadStats() {
-  fetch('/api/v1/history?limit=999&member_id='+currentMemberId).then(r => r.json()).then(resp => {
-    if (resp.code === 0 && resp.data) {
-      var list = resp.data;
-      document.getElementById('statCount').textContent = list.length;
-      if (list.length > 0) {
-        document.getElementById('statLast').textContent = list[0].created_at ? list[0].created_at.substring(5,10) : '-';
-        document.getElementById('statConstitution').textContent = list[0].constitution || '-';
-      } else { document.getElementById('statLast').textContent = '-'; document.getElementById('statConstitution').textContent = '-'; }
-    }
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  return window.tongueLoadStatistics({
+    countId: 'statCount', lastId: 'statLast', constitutionId: 'statConstitution',
+    memberId: requestedMember,
+    isCurrent: function() { return requestedVersion === memberVersion && requestedMember === currentMemberId; }
   });
 }
 
 function loadFingerprint() {
+  var requestedVersion = memberVersion;
+  var requestedMember = currentMemberId;
+  if (!requestedMember) { document.getElementById('fingerprintCard').style.display = 'none'; return; }
+
   fetch('/api/v1/members/'+currentMemberId+'/fingerprint').then(r => r.json()).then(resp => {
+      if (requestedVersion !== memberVersion || requestedMember !== currentMemberId) return;
     var card = document.getElementById('fingerprintCard');
     if (resp.code !== 0 || !resp.data || resp.data.total_records === 0) { card.style.display = 'none'; return; }
     card.style.display = 'block';
@@ -2053,14 +2341,15 @@ function loadFingerprint() {
       stat.distribution.forEach(function(d) { var pct = Math.round(d.count/total*100); distHtml += '<div class="fp-dist-segment" style="width:'+pct+'%;background:'+(colorMap[d.name]||'#c8bba6')+'"></div>'; });
       var distLabels = stat.distribution.map(function(d) { return d.name+' '+d.count+'次'; }).join(' · ');
       grid.insertAdjacentHTML('beforeend',
-        '<div class="fp-item"><div class="fp-item-label">'+labels[dim]+'</div><div class="fp-item-value">'+stat.dominant_name+'</div>' +
+        '<div class="fp-item"><div class="fp-item-label">'+labels[dim]+'</div><div class="fp-item-value">'+escapeHtml(stat.dominant_name)+'</div>' +
         '<div class="fp-item-ratio">'+stat.dominant_count+'/'+stat.total+' ('+Math.round(stat.ratio*100)+'%)</div>' +
-        '<div class="fp-dist"><div class="fp-dist-bar">'+distHtml+'</div></div><div class="fp-dist-labels">'+distLabels+'</div></div>');
+        '<div class="fp-dist"><div class="fp-dist-bar">'+distHtml+'</div></div><div class="fp-dist-labels">'+escapeHtml(distLabels)+'</div></div>');
     });
   });
 }
 
 function selectGender(el) {
+  if (profileLoading || loadedProfileMemberId !== currentMemberId) return;
   document.querySelectorAll('#page-profile .gender-option').forEach(function(e) { e.classList.remove('selected'); });
   el.classList.add('selected'); selectedGender = el.dataset.val;
 }
@@ -2078,6 +2367,159 @@ function showToast(msg, isError) {
 }
 
 // ============================================================
+//  我的账号（任务 ID 26）
+// ============================================================
+var accountLoading = false;
+var accountNicknameSaving = false;
+var accountPwdSaving = false;
+
+function _setText(id, text) {
+  var el = document.getElementById(id);
+  if (el) el.textContent = text == null ? '' : String(text);
+}
+
+function _setValue(id, value) {
+  var el = document.getElementById(id);
+  if (el) el.value = value == null ? '' : String(value);
+}
+
+function loadAccountPage() {
+  if (accountLoading) return;
+  accountLoading = true;
+  // 重置密码表单
+  _setValue('acctCurPwd', '');
+  _setValue('acctNewPwd', '');
+  _setValue('acctConfirmPwd', '');
+  fetch('/api/v1/auth/me').then(function(r) { return r.json(); }).then(function(resp) {
+    accountLoading = false;
+    if (resp.code !== 0 || !resp.data) {
+      showToast(resp.message || '账号信息加载失败', true);
+      return;
+    }
+    var d = resp.data;
+    _setValue('acctUsername', d.username || '');
+    _setValue('acctNickname', d.nickname || '');
+    _setValue('acctCreatedAt', d.created_at || '-');
+    var roleMap = { 'admin': '管理员', 'curator': '知识库编辑', 'user': '普通用户' };
+    _setValue('acctRole', roleMap[d.role] || d.role || '-');
+    // 同意状态
+    var box = document.getElementById('acctConsentBox');
+    if (box) {
+      if (d.consent_at) {
+        box.textContent = '已同意（版本 ' + (d.consent_version || '1.0') + '，时间 ' + d.consent_at + '）';
+        box.style.color = 'var(--text)';
+      } else {
+        box.textContent = '尚未同意数据处理条款（上传与诊断功能不可用）';
+        box.style.color = 'var(--primary)';
+      }
+    }
+  }).catch(function() {
+    accountLoading = false;
+    showToast('账号信息加载失败，请重试', true);
+  });
+}
+
+function saveAccountNickname() {
+  if (accountNicknameSaving) return;
+  var input = document.getElementById('acctNickname');
+  if (!input) return;
+  var nickname = input.value.trim();
+  if (nickname.length > 32) { showToast('昵称最长 32 个字符', true); return; }
+  accountNicknameSaving = true;
+  var btn = document.getElementById('btnSaveNickname');
+  if (btn) { btn.disabled = true; btn.textContent = '保存中...'; }
+  fetch('/api/v1/auth/me', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nickname: nickname })
+  }).then(function(r) { return r.json(); }).then(function(resp) {
+    accountNicknameSaving = false;
+    if (btn) { btn.disabled = false; btn.textContent = '保存'; }
+    if (resp.code === 0) {
+      showToast('昵称已保存');
+      if (resp.data && resp.data.nickname != null) _setValue('acctNickname', resp.data.nickname);
+      else _setValue('acctNickname', '');
+    } else {
+      showToast(resp.message || '保存失败', true);
+    }
+  }).catch(function() {
+    accountNicknameSaving = false;
+    if (btn) { btn.disabled = false; btn.textContent = '保存'; }
+    showToast('网络错误，请重试', true);
+  });
+}
+
+function passwordUtf8Length(value) {
+  var bytes = 0;
+  for (var i = 0; i < value.length; i++) {
+    var code = value.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff && i + 1 < value.length &&
+             value.charCodeAt(i + 1) >= 0xdc00 && value.charCodeAt(i + 1) <= 0xdfff) {
+      bytes += 4;
+      i++;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
+function changeAccountPassword() {
+  if (accountPwdSaving) return;
+  var cur = (document.getElementById('acctCurPwd').value || '');
+  var np = (document.getElementById('acctNewPwd').value || '');
+  var cp = (document.getElementById('acctConfirmPwd').value || '');
+  if (!cur) { showToast('请输入当前密码', true); return; }
+  if (np.length < 8) { showToast('新密码长度至少为 8 个字符', true); return; }
+  if (passwordUtf8Length(np) > 72) { showToast('新密码最多为 72 字节（字母和数字各占 1 字节，汉字通常占 3 字节）', true); return; }
+  if (!/[A-Za-z]/.test(np) || !/[0-9]/.test(np)) { showToast('新密码需至少包含一个字母和一个数字', true); return; }
+  if (np === cur) { showToast('新密码不能与当前密码相同', true); return; }
+  if (np !== cp) { showToast('两次输入的新密码不一致', true); return; }
+  accountPwdSaving = true;
+  var btn = document.getElementById('btnChangePwd');
+  if (btn) { btn.disabled = true; btn.textContent = '提交中...'; }
+  fetch('/api/v1/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current_password: cur, new_password: np, confirm_password: cp })
+  }).then(function(r) { return r.json(); }).then(function(resp) {
+    accountPwdSaving = false;
+    if (btn) { btn.disabled = false; btn.textContent = '提交修改'; }
+    if (resp.code === 0) {
+      showToast('密码已修改，请重新登录');
+      // 后端已使旧 token 失效，前端清 storage 跳登录
+      setTimeout(function() {
+        localStorage.removeItem('tongue_token');
+        localStorage.removeItem('tongue_username');
+        location.replace(window.tongueLoginUrl ? window.tongueLoginUrl() : '/login');
+      }, 800);
+    } else {
+      // FastAPI HTTPException 返回 {detail: "..."}，兼容 message 字段
+      showToast(resp.detail || resp.message || '修改失败', true);
+    }
+  }).catch(function() {
+    accountPwdSaving = false;
+    if (btn) { btn.disabled = false; btn.textContent = '提交修改'; }
+    showToast('网络错误，请重试', true);
+  });
+}
+
+function accountLogout() {
+  var btn = document.getElementById('btnLogout');
+  if (btn) { btn.disabled = true; btn.textContent = '退出中...'; }
+  fetch('/api/v1/auth/logout', { method: 'POST' }).then(function(r) { return r.json(); }).then(function() {
+    localStorage.removeItem('tongue_token');
+    localStorage.removeItem('tongue_username');
+    location.replace(window.tongueLoginUrl ? window.tongueLoginUrl() : '/login');
+  }).catch(function() {
+    // 即使后端调用失败也清前端 storage
+    localStorage.removeItem('tongue_token');
+    localStorage.removeItem('tongue_username');
+    location.replace(window.tongueLoginUrl ? window.tongueLoginUrl() : '/login');
+  });
+}
+
+// ============================================================
 //  AI 助手 — WebSocket
 // ============================================================
 var chatWs = null;
@@ -2085,11 +2527,14 @@ var chatCtx = {};
 var lastDiagnosis = null;
 
 function initChat() {
-  if (chatWs && chatWs.readyState === WebSocket.OPEN) return;
+  if (window.tongueReportChat && (window.tongueReportChat.state.selecting || window.tongueReportChat.state.blocked)) return;
+  if (chatWs && (chatWs.readyState === WebSocket.OPEN || chatWs.readyState === WebSocket.CONNECTING)) return;
   try {
     var proto = location.protocol === 'https:' ? 'wss' : 'ws';
     chatWs = new WebSocket(proto + '://' + location.host + '/api/v1/chat/ws');
+    var socket = chatWs;
     chatWs.onopen = function() {
+      if (chatWs !== socket) return;
       document.getElementById('llmStatus').textContent = '已连接';
       document.getElementById('llmStatus').style.background = 'rgba(188,59,42,0.15)';
       document.getElementById('llmStatus').style.color = 'var(--primary)';
@@ -2097,14 +2542,33 @@ function initChat() {
       sendChatContext();
     };
     chatWs.onclose = function() {
+      if (chatWs !== socket) return;
       document.getElementById('llmStatus').textContent = '未连接';
       document.getElementById('llmStatus').style.background = 'var(--bg-input)';
       document.getElementById('llmStatus').style.color = 'var(--text-secondary)';
       document.getElementById('llmStatusBadge').textContent = 'AI 助手待机';
       chatWs = null;
+      if (window.tongueReportChat) window.tongueReportChat.disconnected();
+      finalizeMsgBot();
     };
     chatWs.onmessage = function(e) {
-      var data = JSON.parse(e.data);
+      if (chatWs !== socket) return;
+      var data;
+      try { data = JSON.parse(e.data); } catch (_) { return; }
+      if (data.type === 'context_updated') {
+        if (window.tongueReportChat) window.tongueReportChat.accept(data.data);
+        return;
+      }
+      if (data.type === 'error' && data.context_invalid) {
+        if (window.tongueReportChat) window.tongueReportChat.fail(data.content);
+        showToast(data.content || '报告绑定已失效，请重新选择报告', true);
+        finalizeMsgBot();
+        return;
+      }
+      if (window.tongueReportChat && !window.tongueReportChat.state.ready) {
+        if (data.type === 'error') { window.tongueReportChat.fail(data.content); showToast(data.content, true); }
+        return;
+      }
       if (data.type === 'start') addMsgBotStart();
       else if (data.type === 'token') appendMsgBot(data.content);
       else if (data.type === 'sources') addSourcesCard(data.data);
@@ -2118,23 +2582,59 @@ function sendChatContext() {
   if (!chatWs || chatWs.readyState !== WebSocket.OPEN) return;
   var ctx = {};
   if (lastDiagnosis) ctx.diagnosis = lastDiagnosis;
-  if (currentMemberId) ctx.member = { id: currentMemberId };
+  if (currentMemberId) ctx.member_id = currentMemberId;
   chatCtx = ctx;
+  if (window.tongueReportChat) window.tongueReportChat.begin(ctx);
   chatWs.send(JSON.stringify({ type: 'context', data: ctx }));
 }
 
-function updateChatContext(diagnosisData) { lastDiagnosis = diagnosisData; sendChatContext(); }
+function resetReportChatConnection() {
+  if (chatWs) {
+    var old = chatWs; chatWs = null;
+    old.onmessage = null; old.onclose = null; old.onopen = null; old.onerror = null;
+    old.close();
+  }
+  currentBotMsg = null;
+  var messages = document.getElementById('chatMessages'); if (messages) messages.textContent = '';
+  var input = document.getElementById('chatInput'); if (input) input.value = '';
+}
+
+function reportChatBridge() {
+  return {
+    getMemberId: function() { return currentMemberId; }, getVersion: function() { return memberVersion; },
+    restart: resetReportChatConnection, changeMember: changeMember,
+    setDiagnosis: function(data) { lastDiagnosis = data; },
+    closeDetail: closeDetail, showChat: function() { switchTab('chat'); }, notify: showToast
+  };
+}
+
+function openHistoryConsult(id, memberId) {
+  return window.tongueReportChat.select(id, memberId, reportChatBridge());
+}
+
+function useLatestChatReport() {
+  window.tongueReportChat.latest(reportChatBridge());
+}
+
+function updateChatContext(diagnosisData) {
+  lastDiagnosis = diagnosisData;
+  if (window.tongueReportChat) window.tongueReportChat.reset('current', diagnosisData);
+  resetReportChatConnection();
+  var page = document.querySelector('.page.active');
+  if (page && page.id === 'page-chat') initChat();
+}
 
 function sendMessage() {
+  if (!currentMemberId) { showToast('请先选择家庭成员，再开始对话', true); return; }
   var input = document.getElementById('chatInput');
   var msg = input.value.trim();
   if (!msg) return;
   if (!chatWs || chatWs.readyState !== WebSocket.OPEN) {
     showToast('AI 助手未连接，正在重连...', true);
     initChat();
-    setTimeout(function() { if (chatWs && chatWs.readyState === WebSocket.OPEN) sendMessage(); }, 1000);
     return;
   }
+  if (window.tongueReportChat && !window.tongueReportChat.state.ready) { showToast('报告尚未确认，请等待确认或重新选择报告', true); return; }
   input.value = '';
   addMsgUser(msg);
   chatWs.send(JSON.stringify({ message: msg }));
@@ -2178,65 +2678,7 @@ function finalizeMsgBot() {
 }
 
 function addSourcesCard(sources) {
-  var container = document.getElementById('chatMessages');
-  var wrap = document.createElement('div');
-  wrap.className = 'sources-wrap';
-
-  var header = document.createElement('div');
-  header.className = 'sources-header';
-  header.innerHTML = '<span><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span> 参考来源</span><span class="sources-count">' + sources.length + ' 篇文献</span>';
-  wrap.appendChild(header);
-
-  sources.forEach(function(s, idx) {
-    var card = document.createElement('div');
-    card.className = 'source-card';
-
-    var title = document.createElement('div');
-    title.className = 'source-title';
-    title.textContent = '《' + s.title + '》';
-    card.appendChild(title);
-
-    var summary = document.createElement('div');
-    summary.className = 'source-summary';
-    summary.innerHTML = '<span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></span> ' + (s.summary || '');
-    card.appendChild(summary);
-
-    var meta = document.createElement('div');
-    meta.className = 'source-meta';
-    meta.textContent = '分类: ' + s.category + '  |  关键词: ' + s.keyword;
-    card.appendChild(meta);
-
-    var excerptWrap = document.createElement('div');
-    excerptWrap.className = 'source-excerpt-wrap';
-
-    var excerpt = document.createElement('div');
-    excerpt.className = 'source-excerpt collapsed';
-    excerpt.id = 'srcExcerpt_' + idx;
-    excerpt.textContent = s.excerpt;
-    excerptWrap.appendChild(excerpt);
-
-    if (s.excerpt.length > 100) {
-      var btn = document.createElement('button');
-      btn.className = 'source-expand-btn';
-      btn.textContent = '展开全文';
-      btn.onclick = function() {
-        if (excerpt.classList.contains('collapsed')) {
-          excerpt.classList.remove('collapsed');
-          btn.textContent = '收起';
-        } else {
-          excerpt.classList.add('collapsed');
-          btn.textContent = '展开全文';
-        }
-      };
-      excerptWrap.appendChild(btn);
-    }
-
-    card.appendChild(excerptWrap);
-    wrap.appendChild(card);
-  });
-
-  container.appendChild(wrap);
-  container.scrollTop = container.scrollHeight;
+  window.tongueAppendSourcesCard(sources, document.getElementById('chatMessages'));
 }
 
 function removeWelcome(container) { var w = container.querySelector('.chat-welcome'); if (w) w.remove(); }
@@ -2244,9 +2686,14 @@ function removeWelcome(container) { var w = container.querySelector('.chat-welco
 // ============================================================
 //  知识库
 // ============================================================
+var kbListSequence = 0;
 function kbLoadDocs() {
-  fetch('/api/v1/knowledge/docs').then(function(r) { return r.json(); }).then(function(resp) {
+  var ownSequence = ++kbListSequence;
+  document.getElementById('kbList').textContent = '文档加载中...';
+  return fetch('/api/v1/knowledge/docs').then(function(r) { return r.json(); }).then(function(resp) {
     var list = document.getElementById('kbList');
+      if (ownSequence !== kbListSequence) return;
+      if (!resp || resp.code !== 0) { list.textContent = (resp && (resp.message || resp.detail)) || '知识库加载失败，请点击刷新文档重试'; return; }
     if (resp.code !== 0 || !resp.data || resp.data.length === 0) {
       list.innerHTML = '<div class="kb-empty"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span></div><p>暂无知识文档</p><p style="font-size:12px;margin-top:4px">点击右下角 + 添加知识</p></div>'; return;
     }
@@ -2258,16 +2705,24 @@ function kbLoadDocs() {
         '<div class="kb-item" onclick="kbEditDoc(' + doc.id + ')"><div class="kb-item-title">' + escapeHtml(doc.title) + '</div>' +
         '<div class="kb-item-meta">' + (doc.category ? '<span class="kb-item-cat">' + escapeHtml(doc.category) + '</span>' : '') +
         '<span>' + (doc.created_at || '') + '</span>' + (doc.tags ? '<span>标签: ' + escapeHtml(doc.tags) + '</span>' : '') + '</div>' +
-        (preview ? '<div class="kb-item-preview">' + escapeHtml(preview) + '</div>' : '') + '</div>');
+        (preview ? '<div class="kb-item-preview">' + escapeHtml(preview) + '</div>' : '') +
+        '<div class="kb-item-actions"><button type="button" class="kb-item-edit" onclick="event.stopPropagation();kbEditDoc(' + doc.id + ')">编辑</button>' +
+        '<button type="button" class="kb-item-delete" onclick="event.stopPropagation();kbDeleteDoc(' + doc.id + ', this)">删除</button></div></div>');
     });
+  }).catch(function() {
+    if (ownSequence === kbListSequence) document.getElementById('kbList').textContent = '知识库连接失败，请点击刷新文档重试';
   });
 }
 
 function kbSearch() {
   var q = document.getElementById('kbSearchInput').value.trim();
-  if (!q) { kbLoadDocs(); return; }
-  fetch('/api/v1/knowledge/search?q=' + encodeURIComponent(q)).then(function(r) { return r.json(); }).then(function(resp) {
+  if (!q) return kbLoadDocs();
+  var ownSequence = ++kbListSequence;
+  document.getElementById('kbList').textContent = '正在搜索...';
+  return fetch('/api/v1/knowledge/search?q=' + encodeURIComponent(q)).then(function(r) { return r.json(); }).then(function(resp) {
     var list = document.getElementById('kbList');
+      if (ownSequence !== kbListSequence) return;
+      if (!resp || resp.code !== 0) { list.textContent = (resp && (resp.message || resp.detail)) || '知识库加载失败，请点击刷新文档重试'; return; }
     if (resp.code !== 0 || !resp.data || resp.data.length === 0) {
       list.innerHTML = '<div class="kb-empty"><div class="icon"><span class="svg-icon" style="display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="100%" height="100%"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></div><p>未找到相关文档</p></div>'; return;
     }
@@ -2279,53 +2734,49 @@ function kbSearch() {
         '<div class="kb-item" onclick="kbEditDoc(' + doc.id + ')"><div class="kb-item-title">' + escapeHtml(doc.title) + '</div>' +
         '<div class="kb-item-meta">' + (doc.category ? '<span class="kb-item-cat">' + escapeHtml(doc.category) + '</span>' : '') +
         '<span>' + (doc.created_at || '') + '</span></div>' +
-        (preview ? '<div class="kb-item-preview">' + escapeHtml(preview) + '</div>' : '') + '</div>');
+        (preview ? '<div class="kb-item-preview">' + escapeHtml(preview) + '</div>' : '') +
+        '<div class="kb-item-actions"><button type="button" class="kb-item-edit" onclick="event.stopPropagation();kbEditDoc(' + doc.id + ')">编辑</button>' +
+        '<button type="button" class="kb-item-delete" onclick="event.stopPropagation();kbDeleteDoc(' + doc.id + ', this)">删除</button></div></div>');
     });
+  }).catch(function() {
+    if (ownSequence === kbListSequence) document.getElementById('kbList').textContent = '知识库连接失败，请点击刷新文档重试';
   });
 }
+
+var kbEditorController = typeof window.tongueCreateKnowledgeEditor === 'function' ? window.tongueCreateKnowledgeEditor({
+  notify: function(message) { showToast(message); },
+  onSaved: function() { document.getElementById('kbSearchInput').value = ''; kbLoadDocs(); }
+}) : null;
+function kbEditorAction(method, value) {
+  if (!kbEditorController) { showToast('页面资源尚未更新，请刷新页面后重试上传'); return Promise.resolve(); }
+  return kbEditorController[method](value);
+}
+
+function kbSetMode(mode) { return kbEditorAction('setMode', mode); }
+function kbFileChanged() { return kbEditorAction('fileChanged'); }
+function kbTitleChanged() { return kbEditorAction('titleChanged'); }
 
 function kbShowEditor() {
-  document.getElementById('kbEditorTitle').textContent = '添加知识';
-  document.getElementById('kbEditId').value = '';
-  document.getElementById('kbInputTitle').value = '';
-  document.getElementById('kbInputCategory').value = '';
-  document.getElementById('kbInputContent').value = '';
-  document.getElementById('kbInputTags').value = '';
-  document.getElementById('kbEditorOverlay').classList.add('active');
+  // 预先检查知识库写权限（admin / curator），避免用户填写后才发现无权限
+  if (typeof window.tongueCanEditKnowledge === 'function' && !window.tongueCanEditKnowledge()) {
+    showToast('当前账号没有上传知识文档的权限，需要管理员或知识库编辑角色', true);
+    return Promise.resolve();
+  }
+  return kbEditorAction('show');
 }
 
-function kbEditDoc(id) {
-  fetch('/api/v1/knowledge/docs/' + id).then(function(r) { return r.json(); }).then(function(resp) {
-    if (resp.code !== 0 || !resp.data) return;
-    var d = resp.data;
-    document.getElementById('kbEditorTitle').textContent = '编辑知识';
-    document.getElementById('kbEditId').value = id;
-    document.getElementById('kbInputTitle').value = d.title || '';
-    document.getElementById('kbInputCategory').value = d.category || '';
-    document.getElementById('kbInputContent').value = d.content || '';
-    document.getElementById('kbInputTags').value = d.tags || '';
-    document.getElementById('kbEditorOverlay').classList.add('active');
-  });
+function kbEditDoc(id) { return kbEditorAction('edit', id); }
+
+function kbDeleteDoc(id, button) {
+  if (typeof window.tongueDeleteKnowledgeDoc !== 'function') { showToast('页面资源尚未更新，请刷新页面后重试'); return Promise.resolve(); }
+  return window.tongueDeleteKnowledgeDoc(id, { button: button, notify: showToast, onDeleted: function() { kbSearch(); } });
 }
 
-function kbCloseEditor() { document.getElementById('kbEditorOverlay').classList.remove('active'); }
+function kbCloseEditor() { return kbEditorAction('close'); }
 
-function kbSaveDoc() {
-  var id = document.getElementById('kbEditId').value;
-  var title = document.getElementById('kbInputTitle').value.trim();
-  var content = document.getElementById('kbInputContent').value.trim();
-  if (!title) { showToast('请输入标题', true); return; }
-  if (!content) { showToast('请输入内容', true); return; }
-  var data = { title: title, content: content, category: document.getElementById('kbInputCategory').value.trim() || 'general', tags: document.getElementById('kbInputTags').value.trim() };
-  var url = id ? '/api/v1/knowledge/docs/' + id : '/api/v1/knowledge/docs';
-  var method = id ? 'PUT' : 'POST';
-  fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(function(r) { return r.json(); }).then(function(resp) {
-    if (resp.code === 0) { kbCloseEditor(); showToast(id ? '已更新' : '已添加'); kbLoadDocs(); }
-    else showToast(resp.message || '操作失败', true);
-  });
-}
+function kbSaveDoc() { return kbEditorAction('save'); }
 
-function escapeHtml(text) { if (!text) return ''; var div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
+function escapeHtml(text) { return window.tongueEscapeHtml(text); }
 
 // ============================================================
 //  初始化
@@ -2334,6 +2785,86 @@ loadAllMemberSelects();
 loadHomeRecent();
 loadDashStats();
 loadHealthGauge();
+// ============================================================
+//  数据处理同意（隐私合规）— 桌面端
+// ============================================================
+var CONSENT_VERSION = '1.0';
+var consentResolved = false;
+var analysisConsent = null;
+function getConsentRecovery() {
+  if (!analysisConsent) analysisConsent = window.tongueCreateConsentRecovery({
+    version: CONSENT_VERSION,
+    getCurrent: function() { return { memberId: currentMemberId, memberVersion: memberVersion, analysisId: analysisSequence, file: selectedFile }; },
+    resume: function(request) { analyze({ generateGradcam: request.generateGradcam, afterConsent: true }); },
+    onAccepted: function() { consentResolved = true; },
+    notify: showToast
+  });
+  return analysisConsent;
+}
+
+
+function checkConsentOnLoad() {
+  fetch('/api/v1/auth/consent/status')
+    .then(function(resp) { return resp.json(); })
+    .then(function(json) {
+      if (json.code !== 0 || consentResolved) return;
+      var data = json.data || {};
+      if (data.require_user_consent && !data.has_consent) {
+        showConsentModal(data.version || CONSENT_VERSION);
+      }
+    })
+    .catch(function() { /* 静默失败，不阻塞主流程 */ });
+}
+
+function showConsentModal(version) { getConsentRecovery().show(version || CONSENT_VERSION); }
+
+function hideConsentModal() { getConsentRecovery().hide(); }
+
+function acceptConsent() { return getConsentRecovery().accept(); }
+
+function declineConsent() { getConsentRecovery().decline(); }
+
+function handleConsentError(respJson, request) {
+  if (respJson && respJson.code === 403 && respJson.data && respJson.data.consent_required === true) {
+    getConsentRecovery().require(request, respJson.data.version || CONSENT_VERSION);
+    showToast(respJson.message || '需要先同意数据处理条款', true);
+    return true;
+  }
+  return false;
+}
+
+// 启动后异步检查同意状态
+checkConsentOnLoad();
 </script>
+
+<!-- 数据处理同意弹窗（隐私合规） -->
+<div class="consent-overlay" id="consentOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:12px;max-width:520px;width:90%;max-height:85vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+    <div style="padding:20px 24px;border-bottom:1px solid #eee;display:flex;align-items:center;gap:12px;">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#4a7c59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg>
+      <h2 style="margin:0;font-size:18px;color:#333;">数据处理告知与同意</h2>
+    </div>
+    <div style="padding:20px 24px;">
+      <p style="color:#555;line-height:1.6;">欢迎使用舌望家康 AI 舌象健康管理服务。为提供舌象诊断与健康建议，我们需要处理您上传的舌照图像及生成的诊断结果：</p>
+      <ul style="color:#555;line-height:1.8;padding-left:20px;">
+        <li><b>收集内容</b>：舌照图像、诊断结果、成员信息（昵称/性别/生日等）</li>
+        <li><b>使用目的</b>：AI 舌象分析、健康报告生成、历史趋势追踪</li>
+        <li><b>存储方式</b>：存储于服务端，通过登录鉴权控制访问，仅您本人可见，不会公开展示</li>
+        <li><b>保留期限</b>：临时图片保留 30 分钟，诊断历史长期保留直至您主动删除</li>
+        <li><b>您的权利</b>：可随时删除历史记录和成员信息</li>
+      </ul>
+      <p style="color:#888;font-size:13px;">当前条款版本：<span id="consentVersion">1.0</span></p>
+      <p style="color:#c44;font-size:13px;">未同意将无法上传舌照或进行 AI 诊断。点击同意表示已阅读并同意上述数据处理条款；若由分析请求进入，同意后将继续本次请求。</p>
+    </div>
+    <div style="padding:16px 24px;border-top:1px solid #eee;display:flex;gap:12px;justify-content:flex-end;">
+      <button onclick="declineConsent()" style="padding:8px 20px;border:1px solid #ddd;background:#f9f9f9;border-radius:6px;cursor:pointer;font-size:14px;">不同意</button>
+      <button id="consentAcceptButton" onclick="acceptConsent()" style="padding:8px 20px;border:none;background:#4a7c59;color:#fff;border-radius:6px;cursor:pointer;font-size:14px;">同意并继续</button>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>

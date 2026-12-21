@@ -1,0 +1,108 @@
+# 舌望家康 — 隔离验证环境（华为 ICT 创新赛赛题1 交付验收）
+#
+# 专用项目名: tongue-ict-verify
+# 使用方式:
+#   docker compose -p tongue-ict-verify -f docker-compose.verify.yml up -d --build
+#   docker compose -p tongue-ict-verify -f docker-compose.verify.yml ps
+#   docker compose -p tongue-ict-verify -f docker-compose.verify.yml logs -f app
+#   docker compose -p tongue-ict-verify -f docker-compose.verify.yml down
+#
+# 不要使用 down -v，验证数据卷保留以供复查。
+# 端口分配（避免与生产冲突）:
+#   app      -> 18080
+#   postgres -> 15432
+#   redis    -> 16379
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PYTHON_IMAGE: python:3.13-slim
+    container_name: tongue-verify-app
+    restart: "no"
+    ports:
+      - "18080:8000"
+    environment:
+      TONGUE_DB_ENGINE: postgresql
+      TONGUE_DB_URL: postgresql://tongue:tongue_pass@postgres:5432/tongue_health
+      TONGUE_DB_POOL_SIZE: "3"
+      TONGUE_DB_POOL_MAX_OVERFLOW: "5"
+      TONGUE_REDIS_ENABLED: "true"
+      TONGUE_REDIS_URL: redis://redis:6379/0
+      TONGUE_RATE_LIMIT_ENABLED: "true"
+      TONGUE_DEVICE: cpu
+      TONGUE_AUTH_ENABLED: "true"
+      TONGUE_BOOTSTRAP_USERNAME: admin
+      TONGUE_BOOTSTRAP_PASSWORD: VerifyPass123!
+      TONGUE_STORAGE_BACKEND: local
+      TONGUE_LLM_PROVIDER: ollama
+      TONGUE_LLM_BASE_URL: http://host.docker.internal:11434
+      TONGUE_KB_ADMIN_ROLES: '["admin"]'
+      TONGUE_KB_CURATOR_ROLES: '["admin","curator"]'
+      TONGUE_USER_ROLE_DEFAULT: user
+    volumes:
+      - verify_app_data:/app/local_data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    networks:
+      - tongue-verify-net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: tongue-verify-postgres
+    restart: "no"
+    environment:
+      POSTGRES_DB: tongue_health
+      POSTGRES_USER: tongue
+      POSTGRES_PASSWORD: tongue_pass
+    ports:
+      - "15432:5432"
+    volumes:
+      - verify_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tongue -d tongue_health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - tongue-verify-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: tongue-verify-redis
+    restart: "no"
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    ports:
+      - "16379:6379"
+    volumes:
+      - verify_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - tongue-verify-net
+
+volumes:
+  verify_pg_data:
+    driver: local
+  verify_redis_data:
+    driver: local
+  verify_app_data:
+    driver: local
+
+networks:
+  tongue-verify-net:
+    driver: bridge
